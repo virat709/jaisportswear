@@ -1,0 +1,101 @@
+rules_version = '2';
+
+// Jai Sportswear role rules: customer / manager / owner.
+// IMPORTANT: replace 'owner@jaisportswear.com' below (3 places) with the real owner
+// email — the same value as NEXT_PUBLIC_OWNER_EMAIL in .env.local.
+// NOTE for seeding: the seed script writes without signing in, so run `npm run seed`
+// while these rules are temporarily in test mode (allow read, write: if true),
+// then publish this file. Publish via Firebase console (paste) or `firebase deploy --only firestore:rules`.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isOwner() {
+      return signedIn() && request.auth.token.email == 'owner@jaisportswear.com';
+    }
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    function isStaff() {
+      return isOwner()
+        || (signedIn()
+            && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+            && myProfile().role == 'manager');
+    }
+
+    // Catalog: public read (storefront); only the owner writes directly.
+    // Manager catalog/stock changes go through `requests` and are applied by the owner.
+    // Exception: checkout may only DECREASE the stock field (sell deduction) — nothing else.
+    match /products/{productId} {
+      allow read: if true;
+      allow create, delete: if isOwner();
+      allow update: if isOwner()
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
+            && request.resource.data.stock <= resource.data.stock);
+    }
+
+    // Orders: guests/customers create; staff read + update status; a customer reads own orders.
+    match /orders/{orderId} {
+      allow create: if true;
+      allow read: if isStaff()
+        || (signedIn() && resource.data.customerUid == request.auth.uid);
+      allow update: if isStaff();
+      allow delete: if false;
+    }
+
+    // Manager -> owner approval requests.
+    match /requests/{requestId} {
+      allow create: if isStaff();
+      allow read: if isOwner()
+        || (signedIn() && resource.data.requestedBy == request.auth.uid);
+      allow update: if isOwner();
+      allow delete: if false;
+    }
+
+    // Daily sales reports: manager submits/updates own pending report; owner approves/rejects.
+    match /dailySales/{reportId} {
+      allow create: if isStaff();
+      allow read: if isStaff()
+        || (signedIn() && resource.data.submittedBy == request.auth.uid);
+      allow update: if isOwner()
+        || (signedIn() && resource.data.submittedBy == request.auth.uid
+            && resource.data.status == 'pending'
+            && request.resource.data.status == 'pending');
+      allow delete: if false;
+    }
+
+    // Buy/sell ledger: staff read; owner logs buys, sell entries are created at checkout.
+    match /stockMovements/{movementId} {
+      allow read: if isStaff();
+      allow create: if isOwner() || request.resource.data.type == 'sell';
+      allow update, delete: if false;
+    }
+
+    // Manual (offline) sales: manager records/edits unsubmitted sales and submits the
+    // day batch; owner approval flips them to 'approved' (stock moves then, via products rules).
+    match /sales/{saleId} {
+      allow read, create, update, delete: if isStaff();
+    }
+
+    // Customer records (built from manual sales by WhatsApp number).
+    // Managed from the manager portal; staff access only.
+    match /customers/{customerId} {
+      allow read, create, update: if isStaff();
+      allow delete: if false;
+    }
+
+    // User profiles: owner lists everyone (to promote managers);
+    // users manage their own profile but cannot change their own role.
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isOwner());
+      allow create: if signedIn() && request.auth.uid == uid
+        && (request.resource.data.role == 'customer' || isOwner());
+      allow update: if isOwner()
+        || (signedIn() && request.auth.uid == uid
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']));
+      allow delete: if false;
+    }
+  }
+}

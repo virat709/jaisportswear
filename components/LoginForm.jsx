@@ -1,0 +1,117 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import { auth, isFirebaseConfigured } from '../lib/firebase';
+import { dashboardPathForRole, useAuth } from '../context/AuthContext';
+
+const ERROR_MESSAGES = {
+  'auth/invalid-credential': 'Email or password is incorrect.',
+  'auth/user-not-found': 'No account found for this email. Please sign up first.',
+  'auth/wrong-password': 'Email or password is incorrect.',
+  'auth/email-already-in-use': 'An account with this email already exists. Please sign in.',
+  'auth/weak-password': 'Password must be at least 6 characters.',
+  'auth/invalid-email': 'Please enter a valid email address.',
+  'auth/operation-not-allowed': 'Email/password sign-in is not enabled yet. Enable it in Firebase Authentication settings.',
+};
+
+export default function LoginForm() {
+  const { user, role, loading } = useAuth();
+  const router = useRouter();
+  const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Already signed in (e.g. followed a stale link): go straight to the right dashboard.
+  useEffect(() => {
+    if (!loading && user && role) router.replace(dashboardPathForRole(role));
+  }, [loading, user, role, router]);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    if (!isFirebaseConfigured || !auth) {
+      setError('Firebase is not configured yet (see .env.local).');
+      return;
+    }
+    setBusy(true);
+    try {
+      if (mode === 'signup') {
+        await createUserWithEmailAndPassword(auth, email.trim(), password);
+      } else {
+        await signInWithEmailAndPassword(auth, email.trim(), password);
+      }
+      // AuthContext picks up the session and the effect above redirects by role.
+    } catch (err) {
+      setError(ERROR_MESSAGES[err.code] || 'Something went wrong. Please try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!isFirebaseConfigured) {
+    return (
+      <main className="auth-wrap">
+        <div className="auth-card">
+          <h1>Accounts not set up yet</h1>
+          <p>Firebase is not configured. Fill in <code>.env.local</code> and restart the app.</p>
+          <Link className="btn btn-primary" href="/">Back to store</Link>
+        </div>
+      </main>
+    );
+  }
+
+  return (
+    <main className="auth-wrap">
+      <div className="auth-card">
+        <Link className="auth-back" href="/">← Back to store</Link>
+        <h1>{mode === 'signin' ? 'Sign in' : 'Create account'}</h1>
+        <p className="auth-sub">
+          {mode === 'signin'
+            ? 'Customers, manager and owner sign in here. Your dashboard opens automatically by role.'
+            : 'New accounts start as customers. The owner can promote an account to manager from the owner dashboard.'}
+        </p>
+
+        <form onSubmit={submit} className="auth-form">
+          <label htmlFor="login-email">Email</label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+          />
+          <label htmlFor="login-password">Password</label>
+          <input
+            id="login-password"
+            type="password"
+            autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="••••••"
+          />
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button type="submit" className="btn btn-primary auth-submit" disabled={busy || loading}>
+            {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
+          </button>
+        </form>
+
+        <p className="auth-switch">
+          {mode === 'signin' ? (
+            <>New here? <button type="button" onClick={() => { setMode('signup'); setError(''); }}>Create a customer account</button></>
+          ) : (
+            <>Already have an account? <button type="button" onClick={() => { setMode('signin'); setError(''); }}>Sign in</button></>
+          )}
+        </p>
+      </div>
+    </main>
+  );
+}

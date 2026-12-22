@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// Product images: public read; uploads require sign-in (owner uploads directly,
+// managers upload a photo when submitting a product request).
+// TODO production: restrict writes to owner/manager roles only.
+// IMPORTANT: replace 'owner@jaisportswear.com' with the real owner email
+// (same value as NEXT_PUBLIC_OWNER_EMAIL in .env.local).
+// NOTE: run `npm run seed` while Storage is temporarily in test mode, then publish this file.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /products/{allPaths=**} {
+      allow read: if true;
+      allow write: if request.auth != null;
+    }
+  }
+}

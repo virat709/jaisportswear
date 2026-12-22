@@ -1,0 +1,160 @@
+'use client';
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
+import { effectivePrice } from '../utils/pricing';
+
+const STORAGE_KEY = 'jai-sportswear-cart';
+const CartContext = createContext(null);
+
+export function CartProvider({ children }) {
+  const [items, setItems] = useState([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (Array.isArray(parsed)) {
+          // Drop malformed entries (e.g. from an older app version) instead of
+          // letting undefined price/qty poison the totals with NaN.
+          setItems(
+            parsed.filter(
+              (item) =>
+                item &&
+                typeof item.id !== 'undefined' &&
+                typeof item.name === 'string' &&
+                typeof item.image === 'string' &&
+                Number.isFinite(item.price) &&
+                Number.isFinite(item.qty) &&
+                item.qty > 0
+            )
+          );
+        }
+      }
+    } catch (e) {
+      // Ignore malformed storage data.
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (hydrated) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      } catch (e) {
+        // Storage full/unavailable: cart still works in-memory for this session.
+      }
+    }
+  }, [items, hydrated]);
+
+  const addToCart = useCallback((product, size = '') => {
+    const key = `${product.id}-${size}`;
+    // Never let the cart hold more than tracked stock for a normal (non-combo) product.
+    const stockCap =
+      typeof product.stock === 'number' && !(Array.isArray(product.comboItems) && product.comboItems.length > 0)
+        ? Math.max(product.stock, 0)
+        : 99;
+    setItems((prev) => {
+      const existing = prev.find((item) => item.key === key);
+      if (existing) {
+        if (existing.qty >= stockCap) return prev;
+        return prev.map((item) =>
+          item.key === key ? { ...item, qty: item.qty + 1 } : item
+        );
+      }
+      if (stockCap < 1) return prev;
+      return [
+        ...prev,
+        {
+          key,
+          id: product.id,
+          name: product.name,
+          image: product.image,
+          price: product.price,
+          size,
+          qty: 1,
+          // Snapshots used at checkout for stock deduction / free-unit maths.
+          comboItems: Array.isArray(product.comboItems) ? product.comboItems : undefined,
+          bogoBuyQty: Number(product.bogoBuyQty) || 0,
+          bogoGetQty: Number(product.bogoGetQty) || 0,
+        },
+      ];
+    });
+  }, []);
+
+  const updateQty = useCallback((key, qty) => {
+    const clamped = Math.min(Math.max(Math.floor(qty) || 0, 0), 99);
+    setItems((prev) =>
+      clamped <= 0
+        ? prev.filter((item) => item.key !== key)
+        : prev.map((item) => (item.key === key ? { ...item, qty: clamped } : item))
+    );
+  }, []);
+
+  const removeItem = useCallback((key) => {
+    setItems((prev) => prev.filter((item) => item.key !== key));
+  }, []);
+
+  const clearCart = useCallback(() => setItems([]), []);
+
+  // Re-price the cart against the current catalog: refreshes offer prices,
+  // combo/BOGO snapshots and stock caps, and drops products that no longer exist.
+  const syncWithCatalog = useCallback((catalog) => {
+    if (!Array.isArray(catalog) || catalog.length === 0) return;
+    const byId = new Map(catalog.map((p) => [String(p.id), p]));
+    setItems((prev) =>
+      prev
+        .map((item) => {
+          const product = byId.get(String(item.id));
+          if (!product) return null;
+          const isCombo = Array.isArray(product.comboItems) && product.comboItems.length > 0;
+          const cap =
+            typeof product.stock === 'number' && !isCombo ? Math.max(product.stock, 0) : 99;
+          if (cap < 1) return null;
+          return {
+            ...item,
+            name: product.name,
+            image: product.image,
+            price: effectivePrice(product),
+            comboItems: Array.isArray(product.comboItems) ? product.comboItems : undefined,
+            bogoBuyQty: Number(product.bogoBuyQty) || 0,
+            bogoGetQty: Number(product.bogoGetQty) || 0,
+            qty: Math.min(item.qty, cap),
+          };
+        })
+        .filter(Boolean)
+    );
+  }, []);
+
+  const value = useMemo(() => {
+    const count = items.reduce((sum, item) => sum + item.qty, 0);
+    const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+    return {
+      items,
+      count,
+      subtotal,
+      hydrated,
+      addToCart,
+      updateQty,
+      removeItem,
+      clearCart,
+      syncWithCatalog,
+    };
+  }, [items, addToCart, updateQty, removeItem, clearCart, syncWithCatalog]);
+
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+}
+
+export function useCart() {
+  const context = useContext(CartContext);
+  if (!context) throw new Error('useCart must be used within a CartProvider');
+  return context;
+}
