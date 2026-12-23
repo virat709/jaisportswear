@@ -81,7 +81,8 @@ export function AuthProvider({ children }) {
             id: crypto.randomUUID(),
             firebaseUid: firebaseUser.uid,
             email: firebaseUser.email || '',
-            displayName: null,
+            // Phone-only users have no email/displayName — surface their number instead.
+            displayName: firebaseUser.displayName || firebaseUser.phoneNumber || null,
             role,
           });
           setProfile({ email: firebaseUser.email || '', role });
