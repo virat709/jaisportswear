@@ -196,6 +196,10 @@ export default function ManagerDashboard({ mode = 'request' }) {
       setError('Enter the combo price (both products together) for the combo partner.');
       return;
     }
+    if (editId !== 'new' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(editId))) {
+      setError('This product exists only in local demo data (no database ID yet). Run: npm run seed — then reload this page and edit it here.');
+      return;
+    }
     setBusy(true);
     try {
       // Images: uploaded files first (primary), then pasted URLs/paths, de-duplicated.
