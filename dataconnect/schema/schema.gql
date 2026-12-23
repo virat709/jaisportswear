@@ -1,0 +1,173 @@
+# Jai Sportswear — Firebase Data Connect schema (Cloud SQL PostgreSQL)
+# Roles are carried by Firebase Auth custom claims: { role: "customer" | "manager" | "owner" }
+# (set via Admin SDK; Profile rows mirror email/display data only).
+# Money is integer rupees. stock NULL = untracked (unlimited) product.
+
+type Profile @table {
+  id: String! @key # Firebase Auth UID
+  email: String!
+  displayName: String
+  role: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Product @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  name: String!
+  category: String!
+  sport: String!
+  price: Int!
+  oldPrice: Int
+  rating: Float
+  reviews: Int
+  badge: String
+  description: String
+  image: String
+  images: [String]
+  stock: Int
+  stockTracked: Boolean!
+  offerPrice: Int
+  offerLabel: String
+  offerStart: Date
+  offerEnd: Date
+  discountPercent: Int
+  bogoBuyQty: Int
+  bogoGetQty: Int
+  comboWith: Product @relation(name: "ProductCombos")
+  comboPartners: [Product] @relation(name: "ProductCombos")
+  comboPrice: Int
+  comboItems: String # JSON: [{productId,name,qty,price}]
+  productCost: ProductCost @relation
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type ProductCost @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  costPrice: Int!
+  product: Product! @relation
+}
+
+type Customer @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  profile: Profile
+  name: String!
+  phone: String! @unique
+  email: String
+  totalSpent: Int!
+  purchaseCount: Int!
+  lastPurchaseAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type Order @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  orderNumber: String! @unique
+  customer: Profile
+  email: String
+  firstName: String
+  lastName: String
+  address: String
+  city: String
+  zip: String
+  paymentMethod: String
+  subtotal: Int!
+  shipping: Int!
+  total: Int!
+  status: String!
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type OrderItem @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  order: Order!
+  product: Product!
+  name: String!
+  quantity: Int!
+  price: Int!
+  size: String
+  comboItems: String # JSON snapshot for standalone combo lines
+  bogoBuyQty: Int
+  bogoGetQty: Int
+}
+
+type Sale @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  date: Date!
+  buyerName: String!
+  phone: String!
+  email: String
+  total: Int!
+  note: String
+  status: String!
+  soldBy: Profile
+  soldByEmail: String
+  reviewedBy: String
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type SaleItem @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  sale: Sale!
+  product: Product!
+  name: String!
+  quantity: Int!
+  price: Int!
+}
+
+type DailySale @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  date: Date!
+  totalSale: Int!
+  systemTotal: Int!
+  manualTotal: Int!
+  saleIds: [String]
+  entries: String # JSON legacy per-product aggregation
+  note: String
+  submittedBy: Profile
+  submittedByEmail: String
+  status: String!
+  reviewedBy: String
+  reviewedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
+
+type StockMovement @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  type: String!
+  product: Product!
+  productName: String!
+  quantity: Int!
+  rate: Int!
+  amount: Int!
+  supplier: String
+  date: Date
+  orderNumber: String
+  requestId: String
+  createdAt: Timestamp! @default(expr: "request.time")
+}
+
+type Request @table {
+  id: UUID! @default(expr: "uuid_generate_v4()")
+  type: String!
+  status: String!
+  summary: String!
+  product: Product
+  payload: String # JSON product fields for create/update approval
+  beforePayload: String # JSON previous snapshot for the owner diff
+  buyQty: Int
+  buyCost: Int
+  supplier: String
+  buyDate: Date
+  summaryProductName: String
+  requestedBy: Profile!
+  requestedByEmail: String!
+  reviewedBy: String
+  reviewedAt: Timestamp
+  createdAt: Timestamp! @default(expr: "request.time")
+  updatedAt: Timestamp! @default(expr: "request.time")
+}
