@@ -1,8 +1,10 @@
-serviceId: "jaisportswear"
-locationId: "asia-south1"
+serviceId: "jaisportswear-6115e-service"
+location: "us-east4"
 schema:
   source: "./schema"
   datasource:
     postgresql:
-      database: "fdcdb"
+      database: "jaisportswear-6115e-database"
+      cloudSql:
+        instanceId: "jaisportswear-6115e-instance"
 connectorDirs: ["./connector"]

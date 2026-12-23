@@ -2,7 +2,7 @@
 # dashboards will use these (plus mutations.gql) instead of Firestore queries.
 # Authorization uses Firebase Auth custom claims { role: "owner" | "manager" | "customer" }.
 
-query ListProducts @auth(level: PUBLIC) {
+query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catalog browsing") {
   products(limit: 100) {
     id
     name
@@ -40,9 +40,11 @@ query ListProducts @auth(level: PUBLIC) {
 # with CUSTOM_CLAIM authorization once role claims exist. Never expose costPrice
 # on the PUBLIC query above.
 
-query GetProfile($id: String!) @auth(level: USER) {
-  profile(id: $id) {
+query GetProfileByFirebaseUid($firebaseUid: String!)
+@auth(level: USER, insecureReason: "Any signed-in user may read profiles for role resolution") {
+  profiles(where: { firebaseUid: { eq: $firebaseUid } }, limit: 1) {
     id
+    firebaseUid
     email
     displayName
     role

@@ -4,5 +4,10 @@
   },
   "storage": {
     "rules": "storage.rules"
+  },
+  "dataconnect": {
+    "source": "./dataconnect",
+    "serviceId": "jaisportswear-6115e-service",
+    "locationId": "us-east4"
   }
 }

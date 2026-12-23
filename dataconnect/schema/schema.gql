@@ -4,7 +4,8 @@
 # Money is integer rupees. stock NULL = untracked (unlimited) product.
 
 type Profile @table {
-  id: String! @key # Firebase Auth UID
+  id: UUID!
+  firebaseUid: String! @unique # Firebase Auth UID
   email: String!
   displayName: String
   role: String
@@ -12,7 +13,7 @@ type Profile @table {
 }
 
 type Product @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   name: String!
   category: String!
   sport: String!
@@ -33,23 +34,22 @@ type Product @table {
   discountPercent: Int
   bogoBuyQty: Int
   bogoGetQty: Int
-  comboWith: Product @relation(name: "ProductCombos")
-  comboPartners: [Product] @relation(name: "ProductCombos")
+  comboWith: Product
   comboPrice: Int
   comboItems: String # JSON: [{productId,name,qty,price}]
-  productCost: ProductCost @relation
+  productCost: ProductCost
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
 type ProductCost @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   costPrice: Int!
-  product: Product! @relation
+  product: Product!
 }
 
 type Customer @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   profile: Profile
   name: String!
   phone: String! @unique
@@ -62,7 +62,7 @@ type Customer @table {
 }
 
 type Order @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   orderNumber: String! @unique
   customer: Profile
   email: String
@@ -75,13 +75,14 @@ type Order @table {
   subtotal: Int!
   shipping: Int!
   total: Int!
+  totalAmount: Int!
   status: String!
   createdAt: Timestamp! @default(expr: "request.time")
   updatedAt: Timestamp! @default(expr: "request.time")
 }
 
 type OrderItem @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   order: Order!
   product: Product!
   name: String!
@@ -94,7 +95,7 @@ type OrderItem @table {
 }
 
 type Sale @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   date: Date!
   buyerName: String!
   phone: String!
@@ -110,7 +111,7 @@ type Sale @table {
 }
 
 type SaleItem @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   sale: Sale!
   product: Product!
   name: String!
@@ -119,7 +120,7 @@ type SaleItem @table {
 }
 
 type DailySale @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   date: Date!
   totalSale: Int!
   systemTotal: Int!
@@ -137,7 +138,7 @@ type DailySale @table {
 }
 
 type StockMovement @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   type: String!
   product: Product!
   productName: String!
@@ -152,7 +153,7 @@ type StockMovement @table {
 }
 
 type Request @table {
-  id: UUID! @default(expr: "uuid_generate_v4()")
+  id: UUID!
   type: String!
   status: String!
   summary: String!
@@ -166,6 +167,8 @@ type Request @table {
   summaryProductName: String
   requestedBy: Profile!
   requestedByEmail: String!
+  requester: Profile
+  details: String
   reviewedBy: String
   reviewedAt: Timestamp
   createdAt: Timestamp! @default(expr: "request.time")
