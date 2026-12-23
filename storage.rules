@@ -4,7 +4,7 @@ rules_version = '2';
 // Uploads of NEW images require sign-in + image content type + size cap
 // (manager product photos use unique timestamped paths).
 // Overwriting/deleting an existing object is owner-only.
-// IMPORTANT: replace 'owner@jaisportswear.com' with the real owner email
+// IMPORTANT: replace 'jsajaisportswear@gmail.com' with the real owner email
 // (same value as NEXT_PUBLIC_OWNER_EMAIL in .env.local).
 // NOTE: run `npm run seed -- --storage` while Storage is temporarily in test mode,
 // then publish this file.
@@ -16,7 +16,7 @@ service firebase.storage {
         && request.resource.contentType.matches('image/.*')
         && request.resource.size < 5 * 1024 * 1024;
       allow update, delete: if request.auth != null
-        && request.auth.token.email == 'owner@jaisportswear.com';
+        && request.auth.token.email == 'jsajaisportswear@gmail.com';
     }
   }
 }

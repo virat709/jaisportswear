@@ -1,7 +1,7 @@
 rules_version = '2';
 
 // Jai Sportswear role rules: customer / manager / owner.
-// IMPORTANT: replace 'owner@jaisportswear.com' below with the real owner email —
+// IMPORTANT: replace 'jsajaisportswear@gmail.com' below with the real owner email —
 // the same value as NEXT_PUBLIC_OWNER_EMAIL in .env.local.
 // NOTE for seeding: the seed script writes without signing in, so run `npm run seed`
 // while these rules are temporarily in test mode (allow read, write: if true),
@@ -13,7 +13,7 @@ service cloud.firestore {
       return request.auth != null;
     }
     function isOwner() {
-      return signedIn() && request.auth.token.email == 'owner@jaisportswear.com';
+      return signedIn() && request.auth.token.email == 'jsajaisportswear@gmail.com';
     }
     function myProfile() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
