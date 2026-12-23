@@ -125,6 +125,42 @@ export function createOrderItem(dcOrVars, vars) {
   return executeMutation(createOrderItemRef(dcInstance, inputVars));
 }
 
+export const decrementStockRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DecrementStock', inputVars);
+}
+decrementStockRef.operationName = 'DecrementStock';
+
+export function decrementStock(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(decrementStockRef(dcInstance, inputVars));
+}
+
+export const deleteOrderRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteOrder', inputVars);
+}
+deleteOrderRef.operationName = 'DeleteOrder';
+
+export function deleteOrder(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteOrderRef(dcInstance, inputVars));
+}
+
+export const deleteOrderItemRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteOrderItem', inputVars);
+}
+deleteOrderItemRef.operationName = 'DeleteOrderItem';
+
+export function deleteOrderItem(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteOrderItemRef(dcInstance, inputVars));
+}
+
 export const updateOrderStatusRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();

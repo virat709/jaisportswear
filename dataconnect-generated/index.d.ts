@@ -213,6 +213,31 @@ export interface DailySale_Key {
   __typename?: 'DailySale_Key';
 }
 
+export interface DecrementStockData {
+  product_update?: Product_Key | null;
+}
+
+export interface DecrementStockVariables {
+  id: UUIDString;
+  stock: number;
+}
+
+export interface DeleteOrderData {
+  order_delete?: Order_Key | null;
+}
+
+export interface DeleteOrderItemData {
+  orderItem_delete?: OrderItem_Key | null;
+}
+
+export interface DeleteOrderItemVariables {
+  id: UUIDString;
+}
+
+export interface DeleteOrderVariables {
+  id: UUIDString;
+}
+
 export interface DeleteProductCostData {
   productCost_delete?: ProductCost_Key | null;
 }
@@ -836,6 +861,42 @@ export const createOrderItemRef: CreateOrderItemRef;
 
 export function createOrderItem(vars: CreateOrderItemVariables): MutationPromise<CreateOrderItemData, CreateOrderItemVariables>;
 export function createOrderItem(dc: DataConnect, vars: CreateOrderItemVariables): MutationPromise<CreateOrderItemData, CreateOrderItemVariables>;
+
+interface DecrementStockRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DecrementStockVariables): MutationRef<DecrementStockData, DecrementStockVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DecrementStockVariables): MutationRef<DecrementStockData, DecrementStockVariables>;
+  operationName: string;
+}
+export const decrementStockRef: DecrementStockRef;
+
+export function decrementStock(vars: DecrementStockVariables): MutationPromise<DecrementStockData, DecrementStockVariables>;
+export function decrementStock(dc: DataConnect, vars: DecrementStockVariables): MutationPromise<DecrementStockData, DecrementStockVariables>;
+
+interface DeleteOrderRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteOrderVariables): MutationRef<DeleteOrderData, DeleteOrderVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteOrderVariables): MutationRef<DeleteOrderData, DeleteOrderVariables>;
+  operationName: string;
+}
+export const deleteOrderRef: DeleteOrderRef;
+
+export function deleteOrder(vars: DeleteOrderVariables): MutationPromise<DeleteOrderData, DeleteOrderVariables>;
+export function deleteOrder(dc: DataConnect, vars: DeleteOrderVariables): MutationPromise<DeleteOrderData, DeleteOrderVariables>;
+
+interface DeleteOrderItemRef {
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteOrderItemVariables): MutationRef<DeleteOrderItemData, DeleteOrderItemVariables>;
+  /* Allow users to pass in custom DataConnect instances */
+  (dc: DataConnect, vars: DeleteOrderItemVariables): MutationRef<DeleteOrderItemData, DeleteOrderItemVariables>;
+  operationName: string;
+}
+export const deleteOrderItemRef: DeleteOrderItemRef;
+
+export function deleteOrderItem(vars: DeleteOrderItemVariables): MutationPromise<DeleteOrderItemData, DeleteOrderItemVariables>;
+export function deleteOrderItem(dc: DataConnect, vars: DeleteOrderItemVariables): MutationPromise<DeleteOrderItemData, DeleteOrderItemVariables>;
 
 interface UpdateOrderStatusRef {
   /* Allow users to create refs without passing in DataConnect */

@@ -147,6 +147,48 @@ exports.createOrderItem = function createOrderItem(dcOrVars, vars) {
 }
 ;
 
+const decrementStockRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DecrementStock', inputVars);
+}
+decrementStockRef.operationName = 'DecrementStock';
+exports.decrementStockRef = decrementStockRef;
+
+exports.decrementStock = function decrementStock(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(decrementStockRef(dcInstance, inputVars));
+}
+;
+
+const deleteOrderRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteOrder', inputVars);
+}
+deleteOrderRef.operationName = 'DeleteOrder';
+exports.deleteOrderRef = deleteOrderRef;
+
+exports.deleteOrder = function deleteOrder(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteOrderRef(dcInstance, inputVars));
+}
+;
+
+const deleteOrderItemRef = (dcOrVars, vars) => {
+  const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
+  dcInstance._useGeneratedSdk();
+  return mutationRef(dcInstance, 'DeleteOrderItem', inputVars);
+}
+deleteOrderItemRef.operationName = 'DeleteOrderItem';
+exports.deleteOrderItemRef = deleteOrderItemRef;
+
+exports.deleteOrderItem = function deleteOrderItem(dcOrVars, vars) {
+  const { dc: dcInstance, vars: inputVars } = validateArgs(connectorConfig, dcOrVars, vars, true);
+  return executeMutation(deleteOrderItemRef(dcInstance, inputVars));
+}
+;
+
 const updateOrderStatusRef = (dcOrVars, vars) => {
   const { dc: dcInstance, vars: inputVars} = validateArgs(connectorConfig, dcOrVars, vars, true);
   dcInstance._useGeneratedSdk();

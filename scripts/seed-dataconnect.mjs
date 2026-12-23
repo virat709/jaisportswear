@@ -130,7 +130,9 @@ for (const product of products) {
   const fileName = `${product.image.split('/').pop()}`;
   const image = withStorage ? await uploadToStorage(fileName) : product.image;
   await gql(CREATE_PRODUCT, {
-    id: crypto.randomUUID(),
+    // Deterministic UUID from the legacy numeric id (1 -> ...0001): re-seeding is
+    // stable and pre-seed local carts (numeric ids) map onto these products.
+    id: `00000000-0000-4000-8000-${String(product.id).padStart(12, '0')}`,
     name: product.name,
     category: product.category,
     sport: product.sport,

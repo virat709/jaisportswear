@@ -124,12 +124,21 @@ export function CartProvider({ children }) {
     setItems((prev) =>
       prev
         .map((item) => {
-          const product = byId.get(String(item.id));
+          // Fall back to the deterministic seed UUID for legacy numeric local IDs,
+          // so carts saved before seeding map onto the seeded database products.
+          const numericId = Number(item.id);
+          const product =
+            byId.get(String(item.id)) ||
+            (Number.isInteger(numericId) && numericId > 0
+              ? byId.get(`00000000-0000-4000-8000-${String(numericId).padStart(12, '0')}`)
+              : null);
           if (!product) return null;
           const cap = cartCapFor(product);
           if (cap < 1) return null;
           return {
             ...item,
+            id: product.id,
+            key: `${product.id}-${item.size || ''}`,
             name: product.name,
             image: product.image,
             price: effectivePrice(product),

@@ -31,6 +31,9 @@ This README will guide you through the process of using the generated JavaScript
   - [*DeleteProductCost*](#deleteproductcost)
   - [*CreateOrder*](#createorder)
   - [*CreateOrderItem*](#createorderitem)
+  - [*DecrementStock*](#decrementstock)
+  - [*DeleteOrder*](#deleteorder)
+  - [*DeleteOrderItem*](#deleteorderitem)
   - [*UpdateOrderStatus*](#updateorderstatus)
   - [*CreateRequest*](#createrequest)
   - [*UpdateRequestStatus*](#updaterequeststatus)
@@ -2782,6 +2785,336 @@ console.log(data.orderItem_insert);
 executeMutation(ref).then((response) => {
   const data = response.data;
   console.log(data.orderItem_insert);
+});
+```
+
+## DecrementStock
+You can execute the `DecrementStock` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+decrementStock(vars: DecrementStockVariables): MutationPromise<DecrementStockData, DecrementStockVariables>;
+
+interface DecrementStockRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DecrementStockVariables): MutationRef<DecrementStockData, DecrementStockVariables>;
+}
+export const decrementStockRef: DecrementStockRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+decrementStock(dc: DataConnect, vars: DecrementStockVariables): MutationPromise<DecrementStockData, DecrementStockVariables>;
+
+interface DecrementStockRef {
+  ...
+  (dc: DataConnect, vars: DecrementStockVariables): MutationRef<DecrementStockData, DecrementStockVariables>;
+}
+export const decrementStockRef: DecrementStockRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the decrementStockRef:
+```typescript
+const name = decrementStockRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `DecrementStock` mutation requires an argument of type `DecrementStockVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface DecrementStockVariables {
+  id: UUIDString;
+  stock: number;
+}
+```
+### Return Type
+Recall that executing the `DecrementStock` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `DecrementStockData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface DecrementStockData {
+  product_update?: Product_Key | null;
+}
+```
+### Using `DecrementStock`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, decrementStock, DecrementStockVariables } from '@dataconnect/generated';
+
+// The `DecrementStock` mutation requires an argument of type `DecrementStockVariables`:
+const decrementStockVars: DecrementStockVariables = {
+  id: ..., 
+  stock: ..., 
+};
+
+// Call the `decrementStock()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await decrementStock(decrementStockVars);
+// Variables can be defined inline as well.
+const { data } = await decrementStock({ id: ..., stock: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await decrementStock(dataConnect, decrementStockVars);
+
+console.log(data.product_update);
+
+// Or, you can use the `Promise` API.
+decrementStock(decrementStockVars).then((response) => {
+  const data = response.data;
+  console.log(data.product_update);
+});
+```
+
+### Using `DecrementStock`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, decrementStockRef, DecrementStockVariables } from '@dataconnect/generated';
+
+// The `DecrementStock` mutation requires an argument of type `DecrementStockVariables`:
+const decrementStockVars: DecrementStockVariables = {
+  id: ..., 
+  stock: ..., 
+};
+
+// Call the `decrementStockRef()` function to get a reference to the mutation.
+const ref = decrementStockRef(decrementStockVars);
+// Variables can be defined inline as well.
+const ref = decrementStockRef({ id: ..., stock: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = decrementStockRef(dataConnect, decrementStockVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.product_update);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.product_update);
+});
+```
+
+## DeleteOrder
+You can execute the `DeleteOrder` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+deleteOrder(vars: DeleteOrderVariables): MutationPromise<DeleteOrderData, DeleteOrderVariables>;
+
+interface DeleteOrderRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteOrderVariables): MutationRef<DeleteOrderData, DeleteOrderVariables>;
+}
+export const deleteOrderRef: DeleteOrderRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+deleteOrder(dc: DataConnect, vars: DeleteOrderVariables): MutationPromise<DeleteOrderData, DeleteOrderVariables>;
+
+interface DeleteOrderRef {
+  ...
+  (dc: DataConnect, vars: DeleteOrderVariables): MutationRef<DeleteOrderData, DeleteOrderVariables>;
+}
+export const deleteOrderRef: DeleteOrderRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the deleteOrderRef:
+```typescript
+const name = deleteOrderRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `DeleteOrder` mutation requires an argument of type `DeleteOrderVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface DeleteOrderVariables {
+  id: UUIDString;
+}
+```
+### Return Type
+Recall that executing the `DeleteOrder` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `DeleteOrderData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface DeleteOrderData {
+  order_delete?: Order_Key | null;
+}
+```
+### Using `DeleteOrder`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, deleteOrder, DeleteOrderVariables } from '@dataconnect/generated';
+
+// The `DeleteOrder` mutation requires an argument of type `DeleteOrderVariables`:
+const deleteOrderVars: DeleteOrderVariables = {
+  id: ..., 
+};
+
+// Call the `deleteOrder()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await deleteOrder(deleteOrderVars);
+// Variables can be defined inline as well.
+const { data } = await deleteOrder({ id: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await deleteOrder(dataConnect, deleteOrderVars);
+
+console.log(data.order_delete);
+
+// Or, you can use the `Promise` API.
+deleteOrder(deleteOrderVars).then((response) => {
+  const data = response.data;
+  console.log(data.order_delete);
+});
+```
+
+### Using `DeleteOrder`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, deleteOrderRef, DeleteOrderVariables } from '@dataconnect/generated';
+
+// The `DeleteOrder` mutation requires an argument of type `DeleteOrderVariables`:
+const deleteOrderVars: DeleteOrderVariables = {
+  id: ..., 
+};
+
+// Call the `deleteOrderRef()` function to get a reference to the mutation.
+const ref = deleteOrderRef(deleteOrderVars);
+// Variables can be defined inline as well.
+const ref = deleteOrderRef({ id: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = deleteOrderRef(dataConnect, deleteOrderVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.order_delete);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.order_delete);
+});
+```
+
+## DeleteOrderItem
+You can execute the `DeleteOrderItem` mutation using the following action shortcut function, or by calling `executeMutation()` after calling the following `MutationRef` function, both of which are defined in [dataconnect-generated/index.d.ts](./index.d.ts):
+```typescript
+deleteOrderItem(vars: DeleteOrderItemVariables): MutationPromise<DeleteOrderItemData, DeleteOrderItemVariables>;
+
+interface DeleteOrderItemRef {
+  ...
+  /* Allow users to create refs without passing in DataConnect */
+  (vars: DeleteOrderItemVariables): MutationRef<DeleteOrderItemData, DeleteOrderItemVariables>;
+}
+export const deleteOrderItemRef: DeleteOrderItemRef;
+```
+You can also pass in a `DataConnect` instance to the action shortcut function or `MutationRef` function.
+```typescript
+deleteOrderItem(dc: DataConnect, vars: DeleteOrderItemVariables): MutationPromise<DeleteOrderItemData, DeleteOrderItemVariables>;
+
+interface DeleteOrderItemRef {
+  ...
+  (dc: DataConnect, vars: DeleteOrderItemVariables): MutationRef<DeleteOrderItemData, DeleteOrderItemVariables>;
+}
+export const deleteOrderItemRef: DeleteOrderItemRef;
+```
+
+If you need the name of the operation without creating a ref, you can retrieve the operation name by calling the `operationName` property on the deleteOrderItemRef:
+```typescript
+const name = deleteOrderItemRef.operationName;
+console.log(name);
+```
+
+### Variables
+The `DeleteOrderItem` mutation requires an argument of type `DeleteOrderItemVariables`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+
+```typescript
+export interface DeleteOrderItemVariables {
+  id: UUIDString;
+}
+```
+### Return Type
+Recall that executing the `DeleteOrderItem` mutation returns a `MutationPromise` that resolves to an object with a `data` property.
+
+The `data` property is an object of type `DeleteOrderItemData`, which is defined in [dataconnect-generated/index.d.ts](./index.d.ts). It has the following fields:
+```typescript
+export interface DeleteOrderItemData {
+  orderItem_delete?: OrderItem_Key | null;
+}
+```
+### Using `DeleteOrderItem`'s action shortcut function
+
+```typescript
+import { getDataConnect } from 'firebase/data-connect';
+import { connectorConfig, deleteOrderItem, DeleteOrderItemVariables } from '@dataconnect/generated';
+
+// The `DeleteOrderItem` mutation requires an argument of type `DeleteOrderItemVariables`:
+const deleteOrderItemVars: DeleteOrderItemVariables = {
+  id: ..., 
+};
+
+// Call the `deleteOrderItem()` function to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await deleteOrderItem(deleteOrderItemVars);
+// Variables can be defined inline as well.
+const { data } = await deleteOrderItem({ id: ..., });
+
+// You can also pass in a `DataConnect` instance to the action shortcut function.
+const dataConnect = getDataConnect(connectorConfig);
+const { data } = await deleteOrderItem(dataConnect, deleteOrderItemVars);
+
+console.log(data.orderItem_delete);
+
+// Or, you can use the `Promise` API.
+deleteOrderItem(deleteOrderItemVars).then((response) => {
+  const data = response.data;
+  console.log(data.orderItem_delete);
+});
+```
+
+### Using `DeleteOrderItem`'s `MutationRef` function
+
+```typescript
+import { getDataConnect, executeMutation } from 'firebase/data-connect';
+import { connectorConfig, deleteOrderItemRef, DeleteOrderItemVariables } from '@dataconnect/generated';
+
+// The `DeleteOrderItem` mutation requires an argument of type `DeleteOrderItemVariables`:
+const deleteOrderItemVars: DeleteOrderItemVariables = {
+  id: ..., 
+};
+
+// Call the `deleteOrderItemRef()` function to get a reference to the mutation.
+const ref = deleteOrderItemRef(deleteOrderItemVars);
+// Variables can be defined inline as well.
+const ref = deleteOrderItemRef({ id: ..., });
+
+// You can also pass in a `DataConnect` instance to the `MutationRef` function.
+const dataConnect = getDataConnect(connectorConfig);
+const ref = deleteOrderItemRef(dataConnect, deleteOrderItemVars);
+
+// Call `executeMutation()` on the reference to execute the mutation.
+// You can use the `await` keyword to wait for the promise to resolve.
+const { data } = await executeMutation(ref);
+
+console.log(data.orderItem_delete);
+
+// Or, you can use the `Promise` API.
+executeMutation(ref).then((response) => {
+  const data = response.data;
+  console.log(data.orderItem_delete);
 });
 ```
 

@@ -209,6 +209,25 @@ mutation CreateOrderItem(
   })
 }
 
+# Absolute stock set used by guest checkout deduction (staff use UpdateProduct).
+# The client computes the new absolute value from the public catalog; a server
+# function should eventually replace this for/atomicity.
+mutation DecrementStock($id: UUID!, $stock: Int!)
+@auth(level: PUBLIC, insecureReason: "Guest checkout stock deduction") {
+  product_update(id: $id, data: { stock: $stock })
+}
+
+# Checkout rollback cleanup (only used to undo a partially-created order).
+mutation DeleteOrder($id: UUID!)
+@auth(level: PUBLIC, insecureReason: "Checkout rollback cleanup") {
+  order_delete(id: $id)
+}
+
+mutation DeleteOrderItem($id: UUID!)
+@auth(level: PUBLIC, insecureReason: "Checkout rollback cleanup") {
+  orderItem_delete(id: $id)
+}
+
 mutation UpdateOrderStatus($id: UUID!, $status: String!)
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
   order_update(id: $id, data: { status: $status, updatedAt_expr: "request.time" })

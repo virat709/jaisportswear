@@ -3,7 +3,7 @@
 # CUSTOM_CLAIM role = Firebase Auth custom claim { role: "customer"|"manager"|"owner" }.
 
 query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catalog browsing") {
-  products(limit: 500, orderBy: [{ id: ASC }]) {
+  products(limit: 1000, orderBy: [{ id: ASC }]) {
     id
     name
     category
@@ -40,7 +40,7 @@ query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catal
 
 query ListProductsStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  products(limit: 200, orderBy: [{ id: ASC }]) {
+  products(limit: 1000, orderBy: [{ id: ASC }]) {
     id
     name
     category
@@ -93,7 +93,7 @@ query GetProfileByFirebaseUid($firebaseUid: String!)
 
 query ListProfilesStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  profiles(limit: 200, orderBy: [{ email: ASC }]) {
+  profiles(limit: 1000, orderBy: [{ email: ASC }]) {
     id
     firebaseUid
     email
@@ -105,7 +105,7 @@ query ListProfilesStaff
 
 query ListOrdersStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  orders(limit: 500, orderBy: [{ createdAt: DESC }]) {
+  orders(limit: 1000, orderBy: [{ createdAt: DESC }]) {
     id
     orderNumber
     customer {
@@ -146,7 +146,7 @@ query ListOrdersStaff
 query ListMyOrders @auth(level: USER) {
   orders(
     where: { customer: { firebaseUid: { eq_expr: "auth.uid" } } }
-    limit: 200
+    limit: 1000
     orderBy: [{ createdAt: DESC }]
   ) {
     id
@@ -178,7 +178,7 @@ query ListMyOrders @auth(level: USER) {
 
 query ListRequestsStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  requests(limit: 200, orderBy: [{ createdAt: DESC }]) {
+  requests(limit: 1000, orderBy: [{ createdAt: DESC }]) {
     id
     type
     status
@@ -210,7 +210,7 @@ query ListRequestsStaff
 query ListMyRequests @auth(level: USER) {
   requests(
     where: { requestedBy: { firebaseUid: { eq_expr: "auth.uid" } } }
-    limit: 200
+    limit: 1000
     orderBy: [{ createdAt: DESC }]
   ) {
     id
@@ -224,7 +224,7 @@ query ListMyRequests @auth(level: USER) {
 
 query ListDailySalesStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  dailySales(limit: 200, orderBy: [{ date: DESC }]) {
+  dailySales(limit: 1000, orderBy: [{ date: DESC }]) {
     id
     date
     totalSale
@@ -249,7 +249,7 @@ query ListDailySalesStaff
 
 query ListSalesStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  sales(limit: 300, orderBy: [{ createdAt: DESC }]) {
+  sales(limit: 1000, orderBy: [{ createdAt: DESC }]) {
     id
     date
     buyerName
@@ -281,7 +281,7 @@ query ListSalesStaff
 
 query ListCustomersStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  customers(limit: 300, orderBy: [{ lastPurchaseAt: DESC }]) {
+  customers(limit: 1000, orderBy: [{ lastPurchaseAt: DESC }]) {
     id
     profile {
       id
@@ -300,7 +300,7 @@ query ListCustomersStaff
 
 query ListStockMovementsStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  stockMovements(limit: 300, orderBy: [{ createdAt: DESC }]) {
+  stockMovements(limit: 1000, orderBy: [{ createdAt: DESC }]) {
     id
     type
     product {
