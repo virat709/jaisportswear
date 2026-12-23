@@ -33,6 +33,7 @@ import { isStockTracked } from '../../utils/pricing';
 import ProfitTable from './ProfitTable';
 import AnalyticsPanel from './AnalyticsPanel';
 import { DashHeader, DashTabs, EmptyState, formatDate, OrderItems, StatusBadge, whatsappLink } from './shared';
+import ChangePassword from '../ChangePassword';
 
 const ORDER_STATUSES = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'];
 const BADGES = ['', 'New', 'Bestseller'];
@@ -728,6 +729,9 @@ export default function ManagerDashboard({ mode = 'request' }) {
             <button className="btn btn-ghost" onClick={logout}>Sign out</button>
           </div>
           <DashTabs tabs={managerTabs} active={tab} onChange={setTab} ariaLabel="Manager sections" />
+          <div style={{ marginBottom: 18 }}>
+            <ChangePassword />
+          </div>
         </>
       )}
 

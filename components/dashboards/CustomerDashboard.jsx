@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { fetchOrdersForUser } from '../../lib/shopData';
 import { formatPrice } from '../../utils/formatPrice';
 import { DashHeader, EmptyState, formatDate, OrderItems, StatusBadge } from './shared';
+import ChangePassword from '../ChangePassword';
 
 export default function CustomerDashboard() {
   const { user, logout } = useAuth();
@@ -31,6 +32,9 @@ export default function CustomerDashboard() {
         <p><strong>Email:</strong> {user?.email}</p>
         <p><strong>Role:</strong> customer</p>
         <button className="btn btn-ghost" onClick={logout}>Sign out</button>
+        <div style={{ marginTop: 16 }}>
+          <ChangePassword />
+        </div>
       </section>
 
       <section className="dash-card">

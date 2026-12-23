@@ -21,6 +21,9 @@ import { formatPrice } from '../../utils/formatPrice';
 import ProfitTable from './ProfitTable';
 import AnalyticsPanel from './AnalyticsPanel';
 import { DashHeader, DashTabs, EmptyState, formatDate, OrderItems, StatusBadge } from './shared';
+import ChangePassword from '../ChangePassword';
+import { sendPasswordResetEmail } from 'firebase/auth';
+import { auth } from '../../lib/firebase';
 
 function fmtDiffVal(key, v) {
   if (v === null || v === undefined || v === '') return '—';
@@ -167,6 +170,17 @@ export default function OwnerDashboard() {
     }
   };
 
+  const sendResetEmail = async (email) => {
+    setError('');
+    setMessage('');
+    try {
+      await sendPasswordResetEmail(auth, email);
+      setMessage(`Password reset email sent to ${email}.`);
+    } catch (err) {
+      setError('Could not send the reset email. Please try again.');
+    }
+  };
+
   const changeRole = async (entry, role) => {
     setError('');
     setMessage('');
@@ -195,6 +209,9 @@ export default function OwnerDashboard() {
       <DashHeader title="Owner dashboard" subtitle={`${user?.email} · role: owner`} />
       <div className="dash-userbar">
         <button className="btn btn-ghost" onClick={logout}>Sign out</button>
+      </div>
+      <div style={{ marginBottom: 18 }}>
+        <ChangePassword />
       </div>
 
       {message && <p className="dash-success" role="status">{message}</p>}
@@ -385,15 +402,25 @@ export default function OwnerDashboard() {
                       {entry.role === 'owner' ? (
                         <span className="dash-hint">Fixed owner account</span>
                       ) : (
-                        <select
-                          aria-label={`Role for ${entry.email}`}
-                          className="status-select"
-                          value={entry.role || 'customer'}
-                          onChange={(e) => changeRole(entry, e.target.value)}
-                        >
-                          <option value="customer">customer</option>
-                          <option value="manager">manager</option>
-                        </select>
+                        <>
+                          <select
+                            aria-label={`Role for ${entry.email}`}
+                            className="status-select"
+                            value={entry.role || 'customer'}
+                            onChange={(e) => changeRole(entry, e.target.value)}
+                          >
+                            <option value="customer">customer</option>
+                            <option value="manager">manager</option>
+                          </select>
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            style={{ marginTop: 8 }}
+                            onClick={() => sendResetEmail(entry.email)}
+                          >
+                            Send password reset email
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>
