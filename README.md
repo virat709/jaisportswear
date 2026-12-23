@@ -66,8 +66,8 @@ One-time setup:
 
 Notes:
 
-- Checkout orders are saved to `orders/{orderNumber}` **without** card number/expiry/CVC —
-  never store raw card data in Firestore; use a payment gateway (Razorpay/Stripe) for payments.
+- Checkout supports **Cash on Delivery / UPI on delivery** (payment method stored on the
+  order). No card data is collected. A future Razorpay/Stripe integration would replace it.
 - Product `image` is a local path (`/products/….webp`) for now. After the Storage
   upgrade it can hold a Storage download URL instead (see `uploadProductImage` in
   `lib/shopData.js`); the file-picker in the manager form starts working once the
@@ -134,8 +134,7 @@ Before publishing, complete:
       test rules first, then republish the strict rules.
 - [ ] Set all `NEXT_PUBLIC_FIREBASE_*` env vars in the hosting provider and confirm
       `NEXT_PUBLIC_DEV_PREVIEW` is unset/false there (production builds ignore it anyway).
-- [ ] Replace the demo card form with a real payment gateway (Razorpay/Stripe) or
-      launch as COD/UPI-only — never collect card numbers without a gateway.
+- [ ] (Optional) Replace COD/UPI-on-delivery with a real payment gateway (Razorpay/Stripe).
 - [ ] Run a clean production build with the dev server stopped and test the full
       flow on the deployed URL: login → order → manager request → owner approval →
       day submit → owner approval.

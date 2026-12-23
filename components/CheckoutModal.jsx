@@ -11,7 +11,7 @@ import { bogoFreeUnits, isStockTracked } from '../utils/pricing';
 
 const initialForm = {
   email: '', firstName: '', lastName: '', address: '',
-  city: '', zip: '', card: '', expiry: '', cvc: '',
+  city: '', zip: '', paymentMethod: 'cod',
 };
 
 export default function CheckoutModal({ open, onClose }) {
@@ -53,7 +53,7 @@ export default function CheckoutModal({ open, onClose }) {
       setError('Your cart is empty. Add items before checking out.');
       return;
     }
-    const required = ['email', 'firstName', 'lastName', 'address', 'city', 'zip', 'card', 'expiry', 'cvc'];
+    const required = ['email', 'firstName', 'lastName', 'address', 'city', 'zip'];
     if (required.some((field) => !form[field].trim())) {
       setError('Please fill in all fields to complete your order.');
       return;
@@ -62,19 +62,7 @@ export default function CheckoutModal({ open, onClose }) {
       setError('Please enter a valid email address.');
       return;
     }
-    const cardDigits = form.card.replace(/\D/g, '');
-    if (cardDigits.length < 12 || cardDigits.length > 19) {
-      setError('Please enter a valid card number.');
-      return;
-    }
-    if (!/^(0[1-9]|1[0-2])\s*\/\s*\d{2}$/.test(form.expiry.trim())) {
-      setError('Please enter card expiry as MM / YY.');
-      return;
-    }
-    if (!/^\d{3,4}$/.test(form.cvc.trim())) {
-      setError('Please enter a valid CVC.');
-      return;
-    }
+    // Payments are collected on delivery (COD/UPI) — no card data is taken or stored.
 
     // Stock check against the freshest catalog available (prevents overselling
     // tracked stock, incl. combo components and BOGO free units).
@@ -111,9 +99,8 @@ export default function CheckoutModal({ open, onClose }) {
     const newOrderNumber = `JS-${Date.now().toString(36).toUpperCase()}${Math.floor(10 + Math.random() * 90)}`;
     setOrderNumber(newOrderNumber);
     try {
-      // NOTE: card/expiry/cvc are deliberately NOT saved — never store raw card
-      // numbers in Firestore. A real payment gateway (Razorpay/Stripe) must
-      // tokenise payment details; this demo form only validates their shape.
+      // COD/UPI on delivery: no card data is collected or stored. (A future
+      // Razorpay/Stripe integration would replace this payment method.)
       await saveOrder({
         orderNumber: newOrderNumber,
         customerUid: user?.uid || null,
@@ -123,6 +110,7 @@ export default function CheckoutModal({ open, onClose }) {
         address: form.address.trim(),
         city: form.city.trim(),
         zip: form.zip.trim(),
+        paymentMethod: form.paymentMethod === 'upi' ? 'UPI on delivery' : 'Cash on delivery',
         items,
         subtotal,
         shipping,
@@ -180,11 +168,16 @@ export default function CheckoutModal({ open, onClose }) {
               </fieldset>
               <fieldset>
                 <legend>Payment</legend>
-                <input name="card" aria-label="Card number" placeholder="Card number" inputMode="numeric" autoComplete="cc-number" required value={form.card} onChange={update} />
-                <div className="field-row">
-                  <input name="expiry" aria-label="Card expiry month and year" placeholder="MM / YY" inputMode="numeric" autoComplete="cc-exp" required value={form.expiry} onChange={update} />
-                  <input name="cvc" aria-label="CVC" placeholder="CVC" inputMode="numeric" autoComplete="cc-csc" required value={form.cvc} onChange={update} />
-                </div>
+                <select
+                  name="paymentMethod"
+                  aria-label="Payment method"
+                  value={form.paymentMethod}
+                  onChange={update}
+                >
+                  <option value="cod">Cash on delivery</option>
+                  <option value="upi">UPI on delivery</option>
+                </select>
+                <p className="dash-hint">Pay when your order arrives — no card details needed now.</p>
               </fieldset>
 
               <div className="checkout-summary">

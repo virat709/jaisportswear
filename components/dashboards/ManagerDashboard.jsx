@@ -1280,7 +1280,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
                 {orders.map((order) => (
                   <tr key={order.id}>
                     <td>#{order.id}<br /><span className="dash-hint">{formatDate(order.createdAt)}</span></td>
-                    <td>{order.firstName || ''} {order.lastName || ''}<br /><span className="dash-hint">{order.email}</span></td>
+                    <td>{order.firstName || ''} {order.lastName || ''}<br /><span className="dash-hint">{order.email}{order.paymentMethod ? ` · ${order.paymentMethod}` : ''}</span></td>
                     <td><OrderItems items={order.items} /></td>
                     <td>{formatPrice(order.total ?? 0)}</td>
                     <td>
