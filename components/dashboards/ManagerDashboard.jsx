@@ -200,6 +200,14 @@ export default function ManagerDashboard({ mode = 'request' }) {
       setError('This product exists only in local demo data (no database ID yet). Run: npm run seed — then reload this page and edit it here.');
       return;
     }
+    const comboRefs = [
+      ...(form.comboWithId ? [form.comboWithId] : []),
+      ...comboItems.map((r) => r.productId).filter(Boolean),
+    ];
+    if (comboRefs.some((id) => !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(id)))) {
+      setError('Combo references point to local demo products (no database IDs yet). Run: npm run seed — then reload and set the combo again.');
+      return;
+    }
     setBusy(true);
     try {
       // Images: uploaded files first (primary), then pasted URLs/paths, de-duplicated.
