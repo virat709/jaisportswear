@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useCart } from '../context/CartContext';
 import { ArrowRightIcon, CloseIcon, MinusIcon, PlusIcon, TrashIcon } from './Icons';
 import { formatPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from '../utils/formatPrice';
+import { bogoFreeUnits } from '../utils/pricing';
 
 export default function CartDrawer({ open, onClose, onCheckout }) {
   const { items, count, subtotal, updateQty, removeItem } = useCart();
@@ -52,7 +53,7 @@ export default function CartDrawer({ open, onClose, onCheckout }) {
                     )}
                     {(Number(item.bogoBuyQty) || 0) > 0 && (Number(item.bogoGetQty) || 0) > 0 && (
                       <span className="cart-item-size bogo-note">
-                        +{Math.floor(item.qty / Number(item.bogoBuyQty)) * Number(item.bogoGetQty)} FREE (Buy {item.bogoBuyQty} Get {item.bogoGetQty})
+                        +{bogoFreeUnits(item, item.qty)} FREE (Buy {item.bogoBuyQty} Get {item.bogoGetQty})
                       </span>
                     )}
                     <span className="cart-item-price">{formatPrice(item.price)}</span>

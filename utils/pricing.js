@@ -54,6 +54,18 @@ export function bogoFreeUnits(product, qty) {
   return Math.floor(qty / buy) * get;
 }
 
+/**
+ * Stock is "tracked" once a buy has been recorded (stock > 0 or a cost price exists).
+ * Untracked products (local catalog, freshly seeded stock:0/costPrice:0) have no
+ * stock limit. Use this everywhere instead of ad-hoc stock checks.
+ */
+export function isStockTracked(product) {
+  return (
+    typeof product?.stock === 'number' &&
+    (product.stock > 0 || product.stockTracked === true || (Number(product.costPrice) || 0) > 0)
+  );
+}
+
 export function productImages(product) {
   if (Array.isArray(product?.images) && product.images.length > 0) return product.images;
   return product?.image ? [product.image] : [];

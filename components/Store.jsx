@@ -12,6 +12,7 @@ import CartDrawer from './CartDrawer';
 import CheckoutModal from './CheckoutModal';
 import { CheckIcon, FilterIcon, ReturnIcon, ShieldIcon, TruckIcon } from './Icons';
 import { formatPrice, FREE_SHIPPING_THRESHOLD } from '../utils/formatPrice';
+import { effectivePrice } from '../utils/pricing';
 
 export default function Store() {
   const { addToCart, count, hydrated: cartHydrated, syncWithCatalog } = useCart();
@@ -113,14 +114,14 @@ export default function Store() {
         p.sport.toLowerCase().includes(query);
       const matchesCategory =
         selectedCategories.length === 0 || selectedCategories.includes(p.category);
-      const matchesPrice = p.price <= maxPrice;
+      const matchesPrice = effectivePrice(p) <= maxPrice;
       const matchesNew = !newOnly || p.badge === 'New';
       return matchesSearch && matchesCategory && matchesPrice && matchesNew;
     });
 
     switch (sort) {
-      case 'price-asc': result = [...result].sort((a, b) => a.price - b.price); break;
-      case 'price-desc': result = [...result].sort((a, b) => b.price - a.price); break;
+      case 'price-asc': result = [...result].sort((a, b) => effectivePrice(a) - effectivePrice(b)); break;
+      case 'price-desc': result = [...result].sort((a, b) => effectivePrice(b) - effectivePrice(a)); break;
       case 'rating': result = [...result].sort((a, b) => b.rating - a.rating); break;
       case 'name': result = [...result].sort((a, b) => a.name.localeCompare(b.name)); break;
       default: break;

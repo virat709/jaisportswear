@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { StarIcon } from './Icons';
 import { formatPrice } from '../utils/formatPrice';
-import { getOfferState, productImages } from '../utils/pricing';
+import { getOfferState, isStockTracked, productImages } from '../utils/pricing';
 
 const CLOTHING_SIZES = ['S', 'M', 'L', 'XL'];
 const SHOE_SIZES = ['7', '8', '9', '10', '11'];
@@ -25,7 +25,7 @@ export default function ProductCard({ product, onAdd }) {
 
   // Stock is "tracked" once a buy has been recorded (stock > 0 or a cost price exists);
   // untracked products (local catalog / not yet bought) stay purchasable as before.
-  const stockTracked = typeof product.stock === 'number' && (product.stock > 0 || (product.costPrice || 0) > 0);
+  const stockTracked = isStockTracked(product);
   const outOfStock = stockTracked && product.stock <= 0;
 
   const handleAdd = (size = '') => {
@@ -135,6 +135,7 @@ export default function ProductCard({ product, onAdd }) {
           <strong>{Number(product.rating || 0).toFixed(1)}</strong>
           <span>({product.reviews || 0})</span>
         </div>
+        {product.description && <p className="product-desc">{product.description}</p>}
 
         {isCombo && (
           <p className="combo-note">

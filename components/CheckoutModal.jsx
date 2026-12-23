@@ -7,6 +7,7 @@ import { formatPrice, FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from '../utils/for
 import { fetchProducts, saveOrder } from '../lib/shopData';
 import { products as localProducts } from '../data/products';
 import { useAuth } from '../context/AuthContext';
+import { bogoFreeUnits, isStockTracked } from '../utils/pricing';
 
 const initialForm = {
   email: '', firstName: '', lastName: '', address: '',
@@ -20,6 +21,7 @@ export default function CheckoutModal({ open, onClose }) {
   const [placed, setPlaced] = useState(false);
   const [orderNumber, setOrderNumber] = useState('');
   const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
     if (open) {
@@ -86,15 +88,15 @@ export default function CheckoutModal({ open, onClose }) {
           requiredStock.set(String(comp.productId), (requiredStock.get(String(comp.productId)) || 0) + need);
         });
       } else {
-        const buy = Number(item.bogoBuyQty) || 0;
-        const get = Number(item.bogoGetQty) || 0;
-        const free = buy > 0 && get > 0 ? Math.floor(item.qty / buy) * get : 0;
-        requiredStock.set(String(item.id), (requiredStock.get(String(item.id)) || 0) + item.qty + free);
+        requiredStock.set(
+          String(item.id),
+          (requiredStock.get(String(item.id)) || 0) + item.qty + bogoFreeUnits(item, item.qty)
+        );
       }
     }
     for (const [productId, need] of requiredStock) {
       const product = byId.get(productId);
-      if (product && typeof product.stock === 'number' && need > product.stock) {
+      if (product && isStockTracked(product) && need > product.stock) {
         setError(
           `Sorry, only ${Math.max(product.stock, 0)} left in stock for “${product.name}”. ` +
             'Please reduce the quantity in your cart.'
@@ -104,7 +106,9 @@ export default function CheckoutModal({ open, onClose }) {
     }
 
     setError('');
-    const newOrderNumber = `JS-${Math.floor(100000 + Math.random() * 900000)}`;
+    if (submitting) return;
+    setSubmitting(true);
+    const newOrderNumber = `JS-${Date.now().toString(36).toUpperCase()}${Math.floor(10 + Math.random() * 90)}`;
     setOrderNumber(newOrderNumber);
     try {
       // NOTE: card/expiry/cvc are deliberately NOT saved — never store raw card
@@ -125,9 +129,13 @@ export default function CheckoutModal({ open, onClose }) {
         total,
       });
     } catch (err) {
-      // Order confirmation still shows; the failure is logged for the shop owner.
+      // Never fake success: keep the cart intact and let the customer retry.
       console.warn('[checkout] could not save order to Firestore:', err);
+      setError('Could not place your order due to a network problem. Your cart is saved — please try again.');
+      setSubmitting(false);
+      return;
     }
+    setSubmitting(false);
     setPlaced(true);
     clearCart();
   };
@@ -186,7 +194,9 @@ export default function CheckoutModal({ open, onClose }) {
               </div>
 
               {error && <p className="form-error">{error}</p>}
-              <button type="submit" className="btn btn-primary place-order" disabled={isEmpty}>Place order · {formatPrice(total)}</button>
+              <button type="submit" className="btn btn-primary place-order" disabled={isEmpty || submitting}>
+                {submitting ? 'Placing order…' : `Place order · ${formatPrice(total)}`}
+              </button>
               {isEmpty && <p className="form-error">Your cart is empty. Add items before checking out.</p>}
             </form>
           </>

@@ -107,10 +107,8 @@ the account whose email matches `NEXT_PUBLIC_OWNER_EMAIL` is the **owner** autom
 
 Both manager and owner also have an **Analytics** tab (KPIs, 14-day revenue trend, orders by
 status, revenue by category, top products) computed from orders/manual sales/buy ledger.
-It can optionally overlay clearly-badged **demo data** (`data/demoAnalytics.js`, 30 days of
-generated sales) via the in-panel toggle (off by default) so the screens can be evaluated —
-delete the generator file before production. The dev-preview login bypass is likewise
-disabled in production builds regardless of env settings.
+Analytics read real data only (approved manual sales count; pending/rejected don't).
+The dev-preview login bypass is disabled in production builds regardless of env settings.
 
 Placed orders decrement tracked stock and write `sell` entries to `stockMovements`;
 approved buys write `buy` entries. Products show stock status on their cards once tracked
@@ -131,7 +129,6 @@ Before publishing, complete:
       `NEXT_PUBLIC_DEV_PREVIEW` is unset/false there (production builds ignore it anyway).
 - [ ] Replace the demo card form with a real payment gateway (Razorpay/Stripe) or
       launch as COD/UPI-only — never collect card numbers without a gateway.
-- [ ] Delete `data/demoAnalytics.js` (demo generator) before launch.
 - [ ] Run a clean production build with the dev server stopped and test the full
       flow on the deployed URL: login → order → manager request → owner approval →
       day submit → owner approval.

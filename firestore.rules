@@ -1,11 +1,11 @@
 rules_version = '2';
 
 // Jai Sportswear role rules: customer / manager / owner.
-// IMPORTANT: replace 'owner@jaisportswear.com' below (3 places) with the real owner
-// email — the same value as NEXT_PUBLIC_OWNER_EMAIL in .env.local.
+// IMPORTANT: replace 'owner@jaisportswear.com' below with the real owner email —
+// the same value as NEXT_PUBLIC_OWNER_EMAIL in .env.local.
 // NOTE for seeding: the seed script writes without signing in, so run `npm run seed`
 // while these rules are temporarily in test mode (allow read, write: if true),
-// then publish this file. Publish via Firebase console (paste) or `firebase deploy --only firestore:rules`.
+// then publish this file.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -27,70 +27,125 @@ service cloud.firestore {
 
     // Catalog: public read (storefront); only the owner writes directly.
     // Manager catalog/stock changes go through `requests` and are applied by the owner.
-    // Exception: checkout may only DECREASE the stock field (sell deduction) — nothing else.
+    // Exception: stock-only updates — staff may increase or decrease (cancel restores,
+    // approvals); anyone else may only decrease by a bounded amount (guest checkout deduction).
     match /products/{productId} {
       allow read: if true;
       allow create, delete: if isOwner();
       allow update: if isOwner()
         || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['stock'])
-            && request.resource.data.stock <= resource.data.stock);
+            && request.resource.data.stock is int
+            && (isStaff()
+                || (request.resource.data.stock >= 0
+                    && request.resource.data.stock <= resource.data.stock
+                    && resource.data.stock - request.resource.data.stock <= 20)));
     }
 
-    // Orders: guests/customers create; staff read + update status; a customer reads own orders.
+    // Wholesale cost prices live apart from the public catalog (never shipped to the storefront).
+    match /productsPrivate/{productId} {
+      allow read: if isStaff();
+      allow write: if isOwner();
+    }
+
+    // Orders: guests/customers create (validated shape, forced initial status,
+    // customerUid must be self); staff read; managers may change ONLY the status
+    // field; owner may do anything. A customer reads own orders.
     match /orders/{orderId} {
-      allow create: if true;
+      allow create: if request.resource.data.status == 'placed'
+        && request.resource.data.items is list
+        && request.resource.data.total >= 0
+        && request.resource.data.createdAt == request.time
+        && (!('customerUid' in request.resource.data)
+            || request.resource.data.customerUid == null
+            || request.resource.data.customerUid == request.auth.uid);
       allow read: if isStaff()
         || (signedIn() && resource.data.customerUid == request.auth.uid);
-      allow update: if isStaff();
+      allow update: if isOwner()
+        || (isStaff()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']));
       allow delete: if false;
     }
 
-    // Manager -> owner approval requests.
+    // Manager -> owner approval requests: create only as own pending request;
+    // only the owner may review (transition the existing doc).
     match /requests/{requestId} {
-      allow create: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.requestedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
       allow read: if isOwner()
         || (signedIn() && resource.data.requestedBy == request.auth.uid);
       allow update: if isOwner();
       allow delete: if false;
     }
 
-    // Daily sales reports: manager submits/updates own pending report; owner approves/rejects.
+    // Daily sales reports: manager submits/updates own pending report (submitter
+    // and date immutable); only the owner approves/rejects.
     match /dailySales/{reportId} {
-      allow create: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.submittedBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
       allow read: if isStaff()
         || (signedIn() && resource.data.submittedBy == request.auth.uid);
       allow update: if isOwner()
         || (signedIn() && resource.data.submittedBy == request.auth.uid
             && resource.data.status == 'pending'
-            && request.resource.data.status == 'pending');
+            && request.resource.data.status == 'pending'
+            && request.resource.data.submittedBy == resource.data.submittedBy
+            && request.resource.data.date == resource.data.date);
       allow delete: if false;
     }
 
-    // Buy/sell ledger: staff read; owner logs buys, sell entries are created at checkout.
+    // Manual (offline) sales state machine:
+    // manager creates own 'unsubmitted' sales, edits/deletes own unsubmitted/rejected
+    // sales, marks them 'submitted' for the day batch; owner approval flips to 'approved'.
+    match /sales/{saleId} {
+      allow read: if isStaff();
+      allow create: if isStaff()
+        && request.resource.data.status == 'unsubmitted'
+        && request.resource.data.soldBy == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow update: if isOwner()
+        || (signedIn() && resource.data.soldBy == request.auth.uid
+            && request.resource.data.soldBy == resource.data.soldBy
+            && resource.data.status in ['unsubmitted', 'rejected']
+            && request.resource.data.status in ['unsubmitted', 'submitted', 'rejected']);
+      allow delete: if isOwner()
+        || (signedIn() && resource.data.soldBy == request.auth.uid
+            && resource.data.status in ['unsubmitted', 'rejected']);
+    }
+
+    // Customer records (built from approved manual sales). Totals are only ever
+    // changed by the owner approval flow; staff may edit contact fields.
+    match /customers/{customerId} {
+      allow read: if isStaff();
+      allow create: if isStaff();
+      allow update: if isOwner()
+        || (isStaff()
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['name', 'phone', 'email', 'updatedAt']));
+      allow delete: if false;
+    }
+
+    // Buy/sell ledger: staff read; owner logs buys, sell entries are created at
+    // checkout/approval with amount == qty * rate enforced for non-owner writers.
     match /stockMovements/{movementId} {
       allow read: if isStaff();
-      allow create: if isOwner() || request.resource.data.type == 'sell';
+      allow create: if isOwner()
+        || (request.resource.data.type == 'sell'
+            && request.resource.data.amount == request.resource.data.qty * request.resource.data.rate
+            && request.resource.data.createdAt == request.time);
       allow update, delete: if false;
     }
 
-    // Manual (offline) sales: manager records/edits unsubmitted sales and submits the
-    // day batch; owner approval flips them to 'approved' (stock moves then, via products rules).
-    match /sales/{saleId} {
-      allow read, create, update, delete: if isStaff();
-    }
-
-    // Customer records (built from manual sales by WhatsApp number).
-    // Managed from the manager portal; staff access only.
-    match /customers/{customerId} {
-      allow read, create, update: if isStaff();
-      allow delete: if false;
-    }
-
     // User profiles: owner lists everyone (to promote managers);
-    // users manage their own profile but cannot change their own role.
+    // users manage their own profile but cannot change their own role,
+    // and the profile email must match the authenticated email.
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isOwner());
       allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email
         && (request.resource.data.role == 'customer' || isOwner());
       allow update: if isOwner()
         || (signedIn() && request.auth.uid == uid

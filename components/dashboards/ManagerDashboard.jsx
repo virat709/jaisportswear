@@ -29,6 +29,7 @@ import {
   uploadProductImage,
 } from '../../lib/shopData';
 import { formatPrice } from '../../utils/formatPrice';
+import { isStockTracked } from '../../utils/pricing';
 import ProfitTable from './ProfitTable';
 import AnalyticsPanel from './AnalyticsPanel';
 import { DashHeader, DashTabs, EmptyState, formatDate, OrderItems, StatusBadge, whatsappLink } from './shared';
@@ -107,7 +108,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
   const reload = useCallback(async () => {
     const [fetchedProducts, fetchedOrders, fetchedMovements, fetchedDaily, fetchedSales, fetchedCustomers] =
       await Promise.all([
-        fetchProducts().catch(() => null),
+        fetchProducts({ includePrivate: true }).catch(() => null),
         fetchAllOrders().catch(() => []),
         fetchStockMovements().catch(() => []),
         fetchDailySales().catch(() => []),
@@ -176,6 +177,22 @@ export default function ManagerDashboard({ mode = 'request' }) {
     setMessage('');
     if (!form.name.trim() || !(Number(form.price) > 0)) {
       setError('Product name and a valid price are required.');
+      return;
+    }
+    if (Number(form.offerPrice) > 0 && Number(form.offerPrice) >= Number(form.price)) {
+      setError('Offer price must be less than the selling price.');
+      return;
+    }
+    if (form.offerStart && form.offerEnd && form.offerEnd < form.offerStart) {
+      setError('Offer end date must be after the start date.');
+      return;
+    }
+    if ((Number(form.discountPercent) || 0) > 90) {
+      setError('Discount cannot be more than 90%.');
+      return;
+    }
+    if (form.comboWithId && !(Number(form.comboPrice) > 0)) {
+      setError('Enter the combo price (both products together) for the combo partner.');
       return;
     }
     setBusy(true);
@@ -501,7 +518,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
     });
     for (const item of items) {
       const product = productById.get(String(item.productId));
-      if (product && typeof product.stock === 'number') {
+      if (product && isStockTracked(product)) {
         const available = product.stock - (pendingById.get(String(item.productId)) || 0);
         if (item.qty > available) {
           setError(
@@ -527,10 +544,10 @@ export default function ManagerDashboard({ mode = 'request' }) {
       };
       if (editingSaleId && oldSale) {
         await updateManualSale(editingSaleId, oldSale, salePayload);
-        setMessage(`Sale updated for ${buyerName} — ${formatPrice(saleFormTotal)}. Stock corrected.`);
+        setMessage(`Sale updated for ${buyerName} — ${formatPrice(saleFormTotal)}.`);
       } else {
         await saveManualSale(salePayload);
-        setMessage(`Sale saved for ${buyerName} — ${formatPrice(saleFormTotal)}. Stock updated.`);
+        setMessage(`Sale saved for ${buyerName} — ${formatPrice(saleFormTotal)}. Pending: stock deducts when the owner approves the day.`);
       }
       setSaleForm({ buyerName: '', phone: '', email: '', note: '' });
       setSaleItems([{ productId: '', qty: '1', price: '' }]);
@@ -579,7 +596,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
         setSaleForm({ buyerName: '', phone: '', email: '', note: '' });
         setSaleItems([{ productId: '', qty: '1', price: '' }]);
       }
-      setMessage(`Sale for ${sale.buyerName} deleted. Stock restored.`);
+      setMessage(`Sale for ${sale.buyerName} deleted.`);
       await reload();
     } catch (err) {
       setError(err.message || 'Could not delete the sale. Please try again.');
@@ -1128,7 +1145,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
                         ) : '—'}
                       </td>
                       <td>
-                        {!dayLocked && sale.status !== 'approved' && sale.status !== 'submitted' ? (
+                        {!dayLocked && sale.status !== 'submitted' ? (
                           <span className="cust-actions">
                             <button type="button" className="btn btn-ghost" onClick={() => startEditSale(sale)}>Edit</button>
                             <button type="button" className="btn btn-danger" disabled={busy} onClick={() => deleteSale(sale)}>Delete</button>

@@ -76,8 +76,9 @@ for (const product of products) {
     image = await getDownloadURL(storageRef);
   }
 
-  // stock/costPrice start at 0 (untracked) until the first approved "buy" entry.
-  await setDoc(doc(db, 'products', String(product.id)), { ...product, image, stock: 0, costPrice: 0 });
+  // Merge (not replace) and omit stock/costPrice so re-seeding never wipes live
+  // inventory, costs or offers. Absent stock = untracked until the first approved buy.
+  await setDoc(doc(db, 'products', String(product.id)), { ...product, image }, { merge: true });
   console.log(`  ${product.id}. ${product.name} -> ${image}`);
 }
 

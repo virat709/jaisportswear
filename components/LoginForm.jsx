@@ -3,7 +3,11 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { createUserWithEmailAndPassword, signInWithEmailAndPassword } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+} from 'firebase/auth';
 import { auth, isFirebaseConfigured } from '../lib/firebase';
 import { dashboardPathForRole, useAuth } from '../context/AuthContext';
 
@@ -24,7 +28,29 @@ export default function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const forgotPassword = async () => {
+    setError('');
+    setInfo('');
+    if (!email.trim()) {
+      setError('Enter your email address above, then click “Forgot password”.');
+      return;
+    }
+    if (!isFirebaseConfigured || !auth) {
+      setError('Firebase is not configured yet (see .env.local).');
+      return;
+    }
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setInfo('If an account exists for this email, a password reset link has been sent.');
+    } catch (err) {
+      // Generic message either way so account existence is not leaked.
+      setInfo('If an account exists for this email, a password reset link has been sent.');
+      console.warn('[auth] password reset failed:', err);
+    }
+  };
 
   // Already signed in (e.g. followed a stale link): go straight to the right dashboard.
   useEffect(() => {
@@ -99,9 +125,15 @@ export default function LoginForm() {
             placeholder="••••••"
           />
           {error && <p className="form-error" role="alert">{error}</p>}
+          {info && <p className="dash-success" role="status">{info}</p>}
           <button type="submit" className="btn btn-primary auth-submit" disabled={busy || loading}>
             {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'}
           </button>
+          {mode === 'signin' && (
+            <p className="auth-switch">
+              <button type="button" onClick={forgotPassword}>Forgot password?</button>
+            </p>
+          )}
         </form>
 
         <p className="auth-switch">

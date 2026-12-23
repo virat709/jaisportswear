@@ -1,16 +1,22 @@
 rules_version = '2';
 
-// Product images: public read; uploads require sign-in (owner uploads directly,
-// managers upload a photo when submitting a product request).
-// TODO production: restrict writes to owner/manager roles only.
+// Product images: public read.
+// Uploads of NEW images require sign-in + image content type + size cap
+// (manager product photos use unique timestamped paths).
+// Overwriting/deleting an existing object is owner-only.
 // IMPORTANT: replace 'owner@jaisportswear.com' with the real owner email
 // (same value as NEXT_PUBLIC_OWNER_EMAIL in .env.local).
-// NOTE: run `npm run seed` while Storage is temporarily in test mode, then publish this file.
+// NOTE: run `npm run seed -- --storage` while Storage is temporarily in test mode,
+// then publish this file.
 service firebase.storage {
   match /b/{bucket}/o {
     match /products/{allPaths=**} {
       allow read: if true;
-      allow write: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.contentType.matches('image/.*')
+        && request.resource.size < 5 * 1024 * 1024;
+      allow update, delete: if request.auth != null
+        && request.auth.token.email == 'owner@jaisportswear.com';
     }
   }
 }

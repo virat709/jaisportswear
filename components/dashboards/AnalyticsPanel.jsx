@@ -2,14 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import { dateKeyOf, todayKey } from '../../lib/shopData';
-import { generateDemoData } from '../../data/demoAnalytics';
 import { formatPrice } from '../../utils/formatPrice';
 
 /**
- * Analytics for manager/owner, computed from orders + manual sales + buy ledger.
- * TEMPORARY DEMO DATA: when the demo toggle is on (default for now), a generated
- * 30-day dataset is merged in so the screens can be evaluated. Turn it off to see
- * real data only; remove data/demoAnalytics.js before production.
+ * Analytics for manager/owner, computed from real orders + approved manual
+ * sales + buy ledger passed in as props.
  */
 
 const STATUSES = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'];
@@ -24,26 +21,12 @@ function keyDaysAgo(daysAgo) {
 }
 
 export default function AnalyticsPanel({ products = [], orders = [], movements = [], manualSales = [] }) {
-  // Demo defaults OFF so a deployment never shows fake figures by accident;
-  // turn the toggle on in the panel to preview with generated data.
-  const [demo, setDemo] = useState(false);
   const [period, setPeriod] = useState('30'); // '7' | '30' | 'all'
 
-  const data = useMemo(() => {
-    if (!demo) {
-      return { orders, manualSales, movements, products };
-    }
-    const gen = generateDemoData(products);
-    const demoProducts = products.map((p) =>
-      p.costPrice > 0 ? p : { ...p, costPrice: gen.costById[p.id] || 0 }
-    );
-    return {
-      orders: [...orders, ...gen.orders],
-      manualSales: [...manualSales, ...gen.manualSales],
-      movements: [...movements, ...gen.movements],
-      products: demoProducts,
-    };
-  }, [demo, products, orders, movements, manualSales]);
+  const data = useMemo(
+    () => ({ orders, manualSales, movements, products }),
+    [products, orders, movements, manualSales]
+  );
 
   const stats = useMemo(() => {
     const cutoff = period === 'all' ? '' : keyDaysAgo(Number(period) - 1);
@@ -51,7 +34,11 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
 
     const productById = new Map(data.products.map((p) => [String(p.id), p]));
     const activeOrders = data.orders.filter((o) => o.status !== 'cancelled' && inPeriod(o.createdAt));
-    const activeManual = data.manualSales.filter((s) => inPeriod(s.createdAt));
+    // Only approved manual sales count as revenue (legacy/demo sales have no
+    // status field and count as already-applied); pending/rejected don't.
+    const activeManual = data.manualSales.filter(
+      (s) => (!s.status || s.status === 'approved') && inPeriod(s.createdAt)
+    );
     const activeBuys = data.movements.filter((m) => m.type === 'buy' && inPeriod(m.createdAt));
 
     let revenue = 0;
@@ -138,18 +125,7 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
 
   return (
     <>
-      {demo && (
-        <p className="dash-success demo-banner" role="status">
-          DEMO DATA — figures below include generated sample sales so you can evaluate the screens.
-          Turn off “Demo data” to see real numbers only. The demo generator will be removed before production.
-        </p>
-      )}
-
       <div className="analytics-controls">
-        <label className="demo-toggle">
-          <input type="checkbox" checked={demo} onChange={(e) => setDemo(e.target.checked)} />
-          Demo data
-        </label>
         <div className="period-toggle" role="group" aria-label="Period">
           {[['7', '7 days'], ['30', '30 days'], ['all', 'All time']].map(([value, label]) => (
             <button

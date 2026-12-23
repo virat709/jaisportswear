@@ -34,8 +34,11 @@ export default function ProfitTable({ products = [], orders = [], movements = []
   }
   // Approved legacy daily reports: only the manual (offline) quantities are added —
   // their online quantities are already counted above from the orders themselves.
+  // Reports carrying saleIds already wrote SALE- movements (counted above), so their
+  // aggregated entries must be skipped or every batch sale would count twice.
   for (const report of dailySales) {
     if (report.status !== 'approved') continue;
+    if (Array.isArray(report.saleIds) && report.saleIds.length > 0) continue;
     for (const entry of report.entries || []) {
       if (!(entry.qtyManual > 0)) continue;
       const key = String(entry.productId);

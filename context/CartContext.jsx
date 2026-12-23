@@ -8,7 +8,20 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { effectivePrice } from '../utils/pricing';
+import { effectivePrice, isStockTracked } from '../utils/pricing';
+
+// Max paid quantity for tracked stock, accounting for BOGO free units that also ship.
+function cartCapFor(product) {
+  if (!isStockTracked(product)) return 99;
+  if (Array.isArray(product.comboItems) && product.comboItems.length > 0) return 99; // validated at checkout per component
+  let cap = Math.max(product.stock, 0);
+  const buy = Number(product.bogoBuyQty) || 0;
+  const get = Number(product.bogoGetQty) || 0;
+  if (buy > 0 && get > 0) {
+    while (cap > 0 && cap + Math.floor(cap / buy) * get > product.stock) cap -= 1;
+  }
+  return cap;
+}
 
 const STORAGE_KEY = 'jai-sportswear-cart';
 const CartContext = createContext(null);
@@ -57,11 +70,9 @@ export function CartProvider({ children }) {
 
   const addToCart = useCallback((product, size = '') => {
     const key = `${product.id}-${size}`;
-    // Never let the cart hold more than tracked stock for a normal (non-combo) product.
-    const stockCap =
-      typeof product.stock === 'number' && !(Array.isArray(product.comboItems) && product.comboItems.length > 0)
-        ? Math.max(product.stock, 0)
-        : 99;
+    // Never let the cart hold more than tracked stock (untracked products are uncapped here;
+    // checkout re-validates against fresh stock).
+    const stockCap = cartCapFor(product);
     setItems((prev) => {
       const existing = prev.find((item) => item.key === key);
       if (existing) {
@@ -115,9 +126,7 @@ export function CartProvider({ children }) {
         .map((item) => {
           const product = byId.get(String(item.id));
           if (!product) return null;
-          const isCombo = Array.isArray(product.comboItems) && product.comboItems.length > 0;
-          const cap =
-            typeof product.stock === 'number' && !isCombo ? Math.max(product.stock, 0) : 99;
+          const cap = cartCapFor(product);
           if (cap < 1) return null;
           return {
             ...item,

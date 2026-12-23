@@ -71,7 +71,7 @@ export default function OwnerDashboard() {
     try {
       const [fetchedProducts, fetchedOrders, fetchedMovements, fetchedRequests, fetchedDaily, fetchedUsers, fetchedManual] =
         await Promise.all([
-          fetchProducts().catch(() => null),
+          fetchProducts({ includePrivate: true }).catch(() => null),
           fetchAllOrders().catch(() => []),
           fetchStockMovements().catch(() => []),
           fetchRequests().catch(() => []),
