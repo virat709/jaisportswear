@@ -60,7 +60,7 @@ Money stored as integer rupees (matches current app). `stock IS NULL` = untracke
 | `lib/shopData.js` (all functions) | Same function names, implemented with PostgREST queries + RPCs (`place_order`, `approve_request`, `approve_daily_sale`, `set_order_status`) |
 | `context/AuthContext.jsx` | `supabase.auth.onAuthStateChange` + `profiles` row; keep `{user, profile, role, loading, logout, isPreview}` shape (drop preview fake-user, or keep env-gated) |
 | `components/LoginForm.jsx` | `signInWithPassword` / `signUp` / `resetPasswordForEmail` |
-| `scripts/seed-firestore.mjs` | `scripts/seed-supabase.mjs` — insert products (no costs), keep local image paths |
+| `scripts/seed-dataconnect.mjs` (current) | `scripts/seed-supabase.mjs` — insert products (no costs), keep local image paths |
 | `firestore.rules` / `storage.rules` / `firebase.json` | `supabase/migrations/*.sql` (tables + RLS + RPCs) + Storage policies later |
 | `@/lib/firebase` imports in dashboards | `@/lib/supabase` — `fetchProducts({includePrivate})` maps to products + `product_costs` join for staff |
 

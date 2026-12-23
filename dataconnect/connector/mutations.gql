@@ -1,0 +1,465 @@
+# Connector mutations for Jai Sportswear.
+# Exploded scalar variables are used instead of _Data inputs (no @allow needed).
+# Staff operations require the Firebase Auth custom claim role manager|owner;
+# owner-only operations require role owner. See queries.gql for reads.
+
+mutation CreateProfile(
+  $id: UUID!
+  $firebaseUid: String!
+  $email: String!
+  $displayName: String
+  $role: String
+) @auth(level: USER, insecureReason: "A signed-in user creates their own profile row") {
+  profile_insert(data: { id: $id, firebaseUid: $firebaseUid, email: $email, displayName: $displayName, role: $role })
+}
+
+mutation UpdateProfileRole($id: UUID!, $role: String!)
+@auth(expr: "auth.token.role == 'owner'") {
+  profile_update(id: $id, data: { role: $role })
+}
+
+# ---------- Products (staff) ----------
+mutation CreateProduct(
+  $id: UUID!
+  $name: String!
+  $category: String!
+  $sport: String!
+  $price: Int!
+  $oldPrice: Int
+  $rating: Float
+  $reviews: Int
+  $badge: String
+  $description: String
+  $image: String
+  $images: [String!]
+  $stock: Int
+  $stockTracked: Boolean!
+  $offerPrice: Int
+  $offerLabel: String
+  $offerStart: Date
+  $offerEnd: Date
+  $discountPercent: Int
+  $bogoBuyQty: Int
+  $bogoGetQty: Int
+  $comboWithId: UUID
+  $comboPrice: Int
+  $comboItems: String
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  product_insert(data: {
+    id: $id
+    name: $name
+    category: $category
+    sport: $sport
+    price: $price
+    oldPrice: $oldPrice
+    rating: $rating
+    reviews: $reviews
+    badge: $badge
+    description: $description
+    image: $image
+    images: $images
+    stock: $stock
+    stockTracked: $stockTracked
+    offerPrice: $offerPrice
+    offerLabel: $offerLabel
+    offerStart: $offerStart
+    offerEnd: $offerEnd
+    discountPercent: $discountPercent
+    bogoBuyQty: $bogoBuyQty
+    bogoGetQty: $bogoGetQty
+    comboWith: { id: $comboWithId }
+    comboPrice: $comboPrice
+    comboItems: $comboItems
+  })
+}
+
+mutation UpdateProduct(
+  $id: UUID!
+  $name: String!
+  $category: String!
+  $sport: String!
+  $price: Int!
+  $oldPrice: Int
+  $rating: Float
+  $reviews: Int
+  $badge: String
+  $description: String
+  $image: String
+  $images: [String!]
+  $stock: Int
+  $stockTracked: Boolean!
+  $offerPrice: Int
+  $offerLabel: String
+  $offerStart: Date
+  $offerEnd: Date
+  $discountPercent: Int
+  $bogoBuyQty: Int
+  $bogoGetQty: Int
+  $comboWithId: UUID
+  $comboPrice: Int
+  $comboItems: String
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  product_update(id: $id, data: {
+    name: $name
+    category: $category
+    sport: $sport
+    price: $price
+    oldPrice: $oldPrice
+    rating: $rating
+    reviews: $reviews
+    badge: $badge
+    description: $description
+    image: $image
+    images: $images
+    stock: $stock
+    stockTracked: $stockTracked
+    offerPrice: $offerPrice
+    offerLabel: $offerLabel
+    offerStart: $offerStart
+    offerEnd: $offerEnd
+    discountPercent: $discountPercent
+    bogoBuyQty: $bogoBuyQty
+    bogoGetQty: $bogoGetQty
+    comboWith: { id: $comboWithId }
+    comboPrice: $comboPrice
+    comboItems: $comboItems
+    updatedAt_expr: "request.time"
+  })
+}
+
+mutation DeleteProduct($id: UUID!)
+@auth(expr: "auth.token.role == 'owner'") {
+  product_delete(id: $id)
+}
+
+mutation CreateProductCost($id: UUID!, $costPrice: Int!, $productId: UUID!)
+@auth(expr: "auth.token.role == 'owner'") {
+  productCost_insert(data: { id: $id, costPrice: $costPrice, product: { id: $productId } })
+}
+
+mutation UpdateProductCost($id: UUID!, $costPrice: Int!)
+@auth(expr: "auth.token.role == 'owner'") {
+  productCost_update(id: $id, data: { costPrice: $costPrice })
+}
+
+mutation DeleteProductCost($id: UUID!)
+@auth(expr: "auth.token.role == 'owner'") {
+  productCost_delete(id: $id)
+}
+
+# ---------- Orders (guest checkout creates, staff manages status) ----------
+mutation CreateOrder(
+  $id: UUID!
+  $orderNumber: String!
+  $customerId: UUID
+  $email: String
+  $firstName: String
+  $lastName: String
+  $address: String
+  $city: String
+  $zip: String
+  $paymentMethod: String
+  $subtotal: Int!
+  $shipping: Int!
+  $total: Int!
+  $status: String!
+) @auth(level: PUBLIC, insecureReason: "Guest checkout creates orders") {
+  order_insert(data: {
+    id: $id
+    orderNumber: $orderNumber
+    customer: { id: $customerId }
+    email: $email
+    firstName: $firstName
+    lastName: $lastName
+    address: $address
+    city: $city
+    zip: $zip
+    paymentMethod: $paymentMethod
+    subtotal: $subtotal
+    shipping: $shipping
+    total: $total
+    totalAmount: $total
+    status: $status
+  })
+}
+
+mutation CreateOrderItem(
+  $id: UUID!
+  $orderId: UUID!
+  $productId: UUID!
+  $name: String!
+  $quantity: Int!
+  $price: Int!
+  $size: String
+  $comboItems: String
+  $bogoBuyQty: Int
+  $bogoGetQty: Int
+) @auth(level: PUBLIC, insecureReason: "Guest checkout creates order items") {
+  orderItem_insert(data: {
+    id: $id
+    order: { id: $orderId }
+    product: { id: $productId }
+    name: $name
+    quantity: $quantity
+    price: $price
+    size: $size
+    comboItems: $comboItems
+    bogoBuyQty: $bogoBuyQty
+    bogoGetQty: $bogoGetQty
+  })
+}
+
+mutation UpdateOrderStatus($id: UUID!, $status: String!)
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  order_update(id: $id, data: { status: $status, updatedAt_expr: "request.time" })
+}
+
+# ---------- Approval requests ----------
+mutation CreateRequest(
+  $id: UUID!
+  $type: String!
+  $status: String!
+  $summary: String!
+  $productId: UUID
+  $payload: String
+  $beforePayload: String
+  $buyQty: Int
+  $buyCost: Int
+  $supplier: String
+  $buyDate: Date
+  $summaryProductName: String
+  $requestedById: UUID!
+  $requestedByEmail: String!
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  request_insert(data: {
+    id: $id
+    type: $type
+    status: $status
+    summary: $summary
+    product: { id: $productId }
+    payload: $payload
+    beforePayload: $beforePayload
+    buyQty: $buyQty
+    buyCost: $buyCost
+    supplier: $supplier
+    buyDate: $buyDate
+    summaryProductName: $summaryProductName
+    requestedBy: { id: $requestedById }
+    requestedByEmail: $requestedByEmail
+  })
+}
+
+mutation UpdateRequestStatus($id: UUID!, $status: String!, $reviewedBy: String!)
+@auth(expr: "auth.token.role == 'owner'") {
+  request_update(id: $id, data: { status: $status, reviewedBy: $reviewedBy, reviewedAt_expr: "request.time", updatedAt_expr: "request.time" })
+}
+
+# ---------- Daily sales reports ----------
+mutation CreateDailySale(
+  $id: UUID!
+  $date: Date!
+  $totalSale: Int!
+  $systemTotal: Int!
+  $manualTotal: Int!
+  $saleIds: [String!]
+  $entries: String
+  $note: String
+  $submittedById: UUID
+  $submittedByEmail: String!
+  $status: String!
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  dailySale_insert(data: {
+    id: $id
+    date: $date
+    totalSale: $totalSale
+    systemTotal: $systemTotal
+    manualTotal: $manualTotal
+    saleIds: $saleIds
+    entries: $entries
+    note: $note
+    submittedBy: { id: $submittedById }
+    submittedByEmail: $submittedByEmail
+    status: $status
+  })
+}
+
+mutation UpdateDailySale(
+  $id: UUID!
+  $totalSale: Int!
+  $systemTotal: Int!
+  $manualTotal: Int!
+  $saleIds: [String!]
+  $entries: String
+  $note: String
+  $status: String!
+  $reviewedBy: String
+) @auth(level: USER, insecureReason: "Manager updates own pending report; owner reviews via UpdateDailySaleStatus") {
+  dailySale_update(id: $id, data: {
+    totalSale: $totalSale
+    systemTotal: $systemTotal
+    manualTotal: $manualTotal
+    saleIds: $saleIds
+    entries: $entries
+    note: $note
+    status: $status
+    reviewedBy: $reviewedBy
+    reviewedAt_expr: "request.time"
+    updatedAt_expr: "request.time"
+  })
+}
+
+mutation ReviewDailySale($id: UUID!, $status: String!, $reviewedBy: String!)
+@auth(expr: "auth.token.role == 'owner'") {
+  dailySale_update(id: $id, data: { status: $status, reviewedBy: $reviewedBy, reviewedAt_expr: "request.time", updatedAt_expr: "request.time" })
+}
+
+# ---------- Manual sales (manager portal) ----------
+mutation CreateSale(
+  $id: UUID!
+  $date: Date!
+  $buyerName: String!
+  $phone: String!
+  $email: String
+  $total: Int!
+  $note: String
+  $status: String!
+  $soldById: UUID
+  $soldByEmail: String
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  sale_insert(data: {
+    id: $id
+    date: $date
+    buyerName: $buyerName
+    phone: $phone
+    email: $email
+    total: $total
+    note: $note
+    status: $status
+    soldBy: { id: $soldById }
+    soldByEmail: $soldByEmail
+  })
+}
+
+mutation CreateSaleItem(
+  $id: UUID!
+  $saleId: UUID!
+  $productId: UUID!
+  $name: String!
+  $quantity: Int!
+  $price: Int!
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  saleItem_insert(data: {
+    id: $id
+    sale: { id: $saleId }
+    product: { id: $productId }
+    name: $name
+    quantity: $quantity
+    price: $price
+  })
+}
+
+mutation UpdateSale(
+  $id: UUID!
+  $date: Date!
+  $buyerName: String!
+  $phone: String!
+  $email: String
+  $total: Int!
+  $note: String
+  $status: String!
+  $reviewedBy: String
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  sale_update(id: $id, data: {
+    date: $date
+    buyerName: $buyerName
+    phone: $phone
+    email: $email
+    total: $total
+    note: $note
+    status: $status
+    reviewedBy: $reviewedBy
+    updatedAt_expr: "request.time"
+  })
+}
+
+mutation DeleteSale($id: UUID!)
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  sale_delete(id: $id)
+}
+
+mutation DeleteSaleItem($id: UUID!)
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  saleItem_delete(id: $id)
+}
+
+# ---------- Customers (staff) ----------
+mutation CreateCustomer(
+  $id: UUID!
+  $name: String!
+  $phone: String!
+  $email: String
+  $totalSpent: Int!
+  $purchaseCount: Int!
+  $lastPurchaseAt: Timestamp
+  $profileId: UUID
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  customer_insert(data: {
+    id: $id
+    name: $name
+    phone: $phone
+    email: $email
+    totalSpent: $totalSpent
+    purchaseCount: $purchaseCount
+    lastPurchaseAt: $lastPurchaseAt
+    profile: { id: $profileId }
+  })
+}
+
+mutation UpdateCustomer(
+  $id: UUID!
+  $name: String!
+  $phone: String!
+  $email: String
+  $totalSpent: Int!
+  $purchaseCount: Int!
+  $lastPurchaseAt: Timestamp
+) @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  customer_update(id: $id, data: {
+    name: $name
+    phone: $phone
+    email: $email
+    totalSpent: $totalSpent
+    purchaseCount: $purchaseCount
+    lastPurchaseAt: $lastPurchaseAt
+    updatedAt_expr: "request.time"
+  })
+}
+
+# ---------- Stock movements (created by checkout/approvals) ----------
+mutation CreateStockMovement(
+  $id: UUID!
+  $type: String!
+  $productId: UUID!
+  $productName: String!
+  $quantity: Int!
+  $rate: Int!
+  $amount: Int!
+  $supplier: String
+  $date: Date
+  $orderNumber: String
+  $requestId: String
+) @auth(level: PUBLIC, insecureReason: "Checkout and approval flows write sell/buy ledger entries") {
+  stockMovement_insert(data: {
+    id: $id
+    type: $type
+    product: { id: $productId }
+    productName: $productName
+    quantity: $quantity
+    rate: $rate
+    amount: $amount
+    supplier: $supplier
+    date: $date
+    orderNumber: $orderNumber
+    requestId: $requestId
+  })
+}

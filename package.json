@@ -6,15 +6,18 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "seed": "node scripts/seed-firestore.mjs"
+    "seed": "node scripts/seed-dataconnect.mjs"
   },
   "dependencies": {
+    "@dataconnect/generated": "file:dataconnect-generated",
+    "@firebase/data-connect": "^0.7.5",
     "firebase": "^13.5.1",
     "next": "14.2.35",
     "react": "18.3.1",
     "react-dom": "18.3.1"
   },
   "devDependencies": {
+    "firebase-admin": "^14.7.0",
     "firebase-tools": "^16.0.1"
   }
 }

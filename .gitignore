@@ -6,3 +6,4 @@ sports raw info/
 .env*.local
 firebase-debug.log*
 firestore-debug.log*
+serviceAccountKey.json

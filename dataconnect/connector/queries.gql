@@ -1,9 +1,9 @@
-# Starter connector operations. Expanded during app integration:
-# dashboards will use these (plus mutations.gql) instead of Firestore queries.
-# Authorization uses Firebase Auth custom claims { role: "owner" | "manager" | "customer" }.
+# Connector queries for Jai Sportswear.
+# Authorization: PUBLIC = storefront, USER = any signed-in user,
+# CUSTOM_CLAIM role = Firebase Auth custom claim { role: "customer"|"manager"|"owner" }.
 
 query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catalog browsing") {
-  products(limit: 100) {
+  products(limit: 100, orderBy: [{ id: ASC }]) {
     id
     name
     category
@@ -33,12 +33,51 @@ query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catal
       image
       category
     }
+    createdAt
+    updatedAt
   }
 }
 
-# Staff-only product list (includes wholesale cost) — added during integration
-# with CUSTOM_CLAIM authorization once role claims exist. Never expose costPrice
-# on the PUBLIC query above.
+query ListProductsStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  products(limit: 200, orderBy: [{ id: ASC }]) {
+    id
+    name
+    category
+    sport
+    price
+    oldPrice
+    rating
+    reviews
+    badge
+    description
+    image
+    images
+    stock
+    stockTracked
+    offerPrice
+    offerLabel
+    offerStart
+    offerEnd
+    discountPercent
+    bogoBuyQty
+    bogoGetQty
+    comboPrice
+    comboItems
+    comboWith {
+      id
+      name
+      image
+      category
+    }
+    productCost {
+      id
+      costPrice
+    }
+    createdAt
+    updatedAt
+  }
+}
 
 query GetProfileByFirebaseUid($firebaseUid: String!)
 @auth(level: USER, insecureReason: "Any signed-in user may read profiles for role resolution") {
@@ -48,6 +87,233 @@ query GetProfileByFirebaseUid($firebaseUid: String!)
     email
     displayName
     role
+    createdAt
+  }
+}
+
+query ListProfilesStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  profiles(limit: 200, orderBy: [{ email: ASC }]) {
+    id
+    firebaseUid
+    email
+    displayName
+    role
+    createdAt
+  }
+}
+
+query ListOrdersStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  orders(limit: 200, orderBy: [{ createdAt: DESC }]) {
+    id
+    orderNumber
+    customer {
+      id
+      firebaseUid
+      email
+    }
+    email
+    firstName
+    lastName
+    address
+    city
+    zip
+    paymentMethod
+    subtotal
+    shipping
+    total
+    totalAmount
+    status
+    items: orderItems_on_order {
+      id
+      product {
+        id
+      }
+      name
+      quantity
+      price
+      size
+      comboItems
+      bogoBuyQty
+      bogoGetQty
+    }
+    createdAt
+    updatedAt
+  }
+}
+
+query ListMyOrders @auth(level: USER) {
+  orders(
+    where: { customer: { firebaseUid: { eq_expr: "auth.uid" } } }
+    limit: 200
+    orderBy: [{ createdAt: DESC }]
+  ) {
+    id
+    orderNumber
+    email
+    firstName
+    lastName
+    paymentMethod
+    subtotal
+    shipping
+    total
+    status
+    items: orderItems_on_order {
+      id
+      product {
+        id
+      }
+      name
+      quantity
+      price
+      size
+      comboItems
+      bogoBuyQty
+      bogoGetQty
+    }
+    createdAt
+  }
+}
+
+query ListRequestsStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  requests(limit: 200, orderBy: [{ createdAt: DESC }]) {
+    id
+    type
+    status
+    summary
+    product {
+      id
+      name
+    }
+    payload
+    beforePayload
+    buyQty
+    buyCost
+    supplier
+    buyDate
+    summaryProductName
+    requestedBy {
+      id
+      firebaseUid
+      email
+    }
+    requestedByEmail
+    reviewedBy
+    reviewedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListMyRequests @auth(level: USER) {
+  requests(
+    where: { requestedBy: { firebaseUid: { eq_expr: "auth.uid" } } }
+    limit: 200
+    orderBy: [{ createdAt: DESC }]
+  ) {
+    id
+    type
+    status
+    summary
+    reviewedBy
+    createdAt
+  }
+}
+
+query ListDailySalesStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  dailySales(limit: 200, orderBy: [{ date: DESC }]) {
+    id
+    date
+    totalSale
+    systemTotal
+    manualTotal
+    saleIds
+    entries
+    note
+    submittedBy {
+      id
+      firebaseUid
+      email
+    }
+    submittedByEmail
+    status
+    reviewedBy
+    reviewedAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListSalesStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  sales(limit: 300, orderBy: [{ createdAt: DESC }]) {
+    id
+    date
+    buyerName
+    phone
+    email
+    total
+    note
+    status
+    soldBy {
+      id
+      firebaseUid
+      email
+    }
+    soldByEmail
+    reviewedBy
+    items: saleItems_on_sale {
+      id
+      product {
+        id
+      }
+      name
+      quantity
+      price
+    }
+    createdAt
+    updatedAt
+  }
+}
+
+query ListCustomersStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  customers(limit: 300, orderBy: [{ lastPurchaseAt: DESC }]) {
+    id
+    profile {
+      id
+      firebaseUid
+    }
+    name
+    phone
+    email
+    totalSpent
+    purchaseCount
+    lastPurchaseAt
+    createdAt
+    updatedAt
+  }
+}
+
+query ListStockMovementsStaff
+@auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
+  stockMovements(limit: 300, orderBy: [{ createdAt: DESC }]) {
+    id
+    type
+    product {
+      id
+    }
+    productName
+    quantity
+    rate
+    amount
+    supplier
+    date
+    orderNumber
+    requestId
     createdAt
   }
 }

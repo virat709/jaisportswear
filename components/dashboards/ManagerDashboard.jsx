@@ -217,14 +217,14 @@ export default function ManagerDashboard({ mode = 'request' }) {
       if (images.length === 0) throw new Error('Add at least one photo (upload files or paste image URLs/paths).');
 
       const isNew = editId === 'new';
-      const id = isNew ? Date.now() : Number(editId);
+      const id = isNew ? crypto.randomUUID() : editId;
       const before = isNew ? null : productById.get(String(editId)) || null;
 
       const comboResolved = comboItems
         .map((row) => {
           const partner = productById.get(String(row.productId));
           return partner
-            ? { productId: Number(row.productId), name: partner.name, qty: Math.max(1, Number(row.qty) || 1), price: partner.price }
+            ? { productId: row.productId, name: partner.name, qty: Math.max(1, Number(row.qty) || 1), price: partner.price }
             : null;
         })
         .filter(Boolean);
@@ -256,7 +256,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
         discountPercent: Math.min(90, Math.max(0, Number(form.discountPercent) || 0)),
         bogoBuyQty: Math.max(0, Math.floor(Number(form.bogoBuyQty) || 0)),
         bogoGetQty: Math.max(0, Math.floor(Number(form.bogoGetQty) || 0)),
-        comboWithId: hasComboOffer ? Number(form.comboWithId) : null,
+        comboWithId: hasComboOffer ? form.comboWithId : null,
         comboWithName: hasComboOffer ? comboPartner.name : null,
         comboWithImage: hasComboOffer ? comboPartner.image : null,
         comboWithCategory: hasComboOffer ? comboPartner.category : null,

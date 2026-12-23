@@ -8,9 +8,10 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { doc, onSnapshot, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db, DEV_PREVIEW, isFirebaseConfigured, OWNER_EMAIL } from '../lib/firebase';
+import { onIdTokenChanged, signOut } from 'firebase/auth';
+import { getProfileByFirebaseUid, createProfile } from '@dataconnect/generated';
+import { auth, DEV_PREVIEW, isFirebaseConfigured, OWNER_EMAIL } from '../lib/firebase';
+import { dataConnect, isDataConnectConfigured } from '../lib/dataconnect';
 
 const AuthContext = createContext(null);
 
@@ -21,6 +22,7 @@ export function isOwnerEmail(email) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
+  const [claimsRole, setClaimsRole] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -28,6 +30,7 @@ export function AuthProvider({ children }) {
       // DEV PREVIEW only (see DEV_PREVIEW in lib/firebase.js): fake owner session.
       setUser({ uid: 'dev-preview', email: 'preview@local.dev' });
       setProfile({ email: 'preview@local.dev', role: 'owner' });
+      setClaimsRole('owner');
     };
 
     if (!isFirebaseConfigured || !auth) {
@@ -36,75 +39,82 @@ export function AuthProvider({ children }) {
       return undefined;
     }
 
-    let unsubProfile = () => {};
-    const unsub = onAuthStateChanged(auth, (firebaseUser) => {
-      unsubProfile();
-      unsubProfile = () => {};
+    // onIdTokenChanged also fires when custom claims change (role promotions),
+    // so a promoted manager gains access without re-login after token refresh.
+    const unsub = onIdTokenChanged(auth, async (firebaseUser) => {
       if (!firebaseUser) {
         if (DEV_PREVIEW) {
           applyPreviewUser();
         } else {
           setUser(null);
           setProfile(null);
+          setClaimsRole(null);
         }
         setLoading(false);
         return;
       }
       setUser(firebaseUser);
-      // Live profile subscription: owner promotions/demotions apply immediately,
-      // without requiring the user to sign out and back in.
-      const ref = doc(db, 'users', firebaseUser.uid);
-      unsubProfile = onSnapshot(
-        ref,
-        async (snap) => {
-          try {
-            if (!snap.exists()) {
-              const newProfile = {
-                email: firebaseUser.email || '',
-                role: isOwnerEmail(firebaseUser.email) ? 'owner' : 'customer',
-                createdAt: new Date(),
-              };
-              await setDoc(ref, newProfile);
-              setProfile(newProfile);
-            } else {
-              const data = snap.data();
-              setProfile(data);
-              // Keep the fixed owner account's profile in sync with the env-configured owner email.
-              if (isOwnerEmail(firebaseUser.email) && data.role !== 'owner') {
-                updateDoc(ref, { role: 'owner' }).catch(() => {});
-                setProfile({ ...data, role: 'owner' });
-              }
-            }
-          } catch (err) {
-            console.warn('[auth] could not load user profile:', err);
-            setProfile({
-              email: firebaseUser.email || '',
-              role: isOwnerEmail(firebaseUser.email) ? 'owner' : 'customer',
-            });
-          } finally {
-            setLoading(false);
-          }
-        },
-        (err) => {
-          console.warn('[auth] profile subscription failed:', err);
-          setProfile({
+      try {
+        const tokenResult = await firebaseUser.getIdTokenResult();
+        setClaimsRole(tokenResult.claims.role || null);
+      } catch (e) {
+        setClaimsRole(null);
+      }
+
+      if (!isDataConnectConfigured || !dataConnect) {
+        setProfile({
+          email: firebaseUser.email || '',
+          role: isOwnerEmail(firebaseUser.email) ? 'owner' : 'customer',
+        });
+        setLoading(false);
+        return;
+      }
+
+      try {
+        const { data } = await getProfileByFirebaseUid(dataConnect, {
+          firebaseUid: firebaseUser.uid,
+        });
+        const existing = data?.profiles?.[0] || null;
+        if (!existing) {
+          const role = isOwnerEmail(firebaseUser.email) ? 'owner' : 'customer';
+          await createProfile(dataConnect, {
+            id: crypto.randomUUID(),
+            firebaseUid: firebaseUser.uid,
             email: firebaseUser.email || '',
-            role: isOwnerEmail(firebaseUser.email) ? 'owner' : 'customer',
+            displayName: null,
+            role,
           });
-          setLoading(false);
+          setProfile({ email: firebaseUser.email || '', role });
+        } else {
+          setProfile({
+            email: existing.email || firebaseUser.email || '',
+            role: existing.role || 'customer',
+            displayName: existing.displayName || null,
+          });
         }
-      );
+      } catch (err) {
+        console.warn('[auth] could not load/create profile:', err);
+        setProfile({
+          email: firebaseUser.email || '',
+          role: isOwnerEmail(firebaseUser.email) ? 'owner' : 'customer',
+        });
+      } finally {
+        setLoading(false);
+      }
     });
-    return () => {
-      unsub();
-      unsubProfile();
-    };
+    return unsub;
   }, []);
 
   const logout = useCallback(async () => {
-    if (auth) await signOut(auth);
-    setUser(null);
-    setProfile(null);
+    try {
+      if (auth) await signOut(auth);
+    } catch (err) {
+      console.warn('[auth] sign out failed:', err);
+    } finally {
+      setUser(null);
+      setProfile(null);
+      setClaimsRole(null);
+    }
   }, []);
 
   const value = useMemo(() => {
@@ -112,7 +122,7 @@ export function AuthProvider({ children }) {
       ? null
       : isOwnerEmail(user.email)
         ? 'owner'
-        : profile?.role || 'customer';
+        : claimsRole || profile?.role || 'customer';
     return {
       user,
       profile,
@@ -122,7 +132,7 @@ export function AuthProvider({ children }) {
       isFirebaseConfigured,
       isPreview: DEV_PREVIEW && user?.uid === 'dev-preview',
     };
-  }, [user, profile, loading, logout]);
+  }, [user, profile, claimsRole, loading, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

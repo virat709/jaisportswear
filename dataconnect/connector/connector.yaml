@@ -1,6 +1,8 @@
 connectorId: "default"
-generateSdk:
-  typescript:
-    enabled: true
-    outputDir: "../dataconnect-generated/typescript"
-    sdkVersion: "v1"
+generate:
+  javascriptSdk:
+    - outputDir: "../../dataconnect-generated"
+      package: "@dataconnect/generated"
+      packageJsonDir: "../.."
+      react: false
+      angular: false
