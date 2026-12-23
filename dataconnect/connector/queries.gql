@@ -1,0 +1,51 @@
+# Starter connector operations. Expanded during app integration:
+# dashboards will use these (plus mutations.gql) instead of Firestore queries.
+# Authorization uses Firebase Auth custom claims { role: "owner" | "manager" | "customer" }.
+
+query ListProducts @auth(level: PUBLIC) {
+  products(limit: 100) {
+    id
+    name
+    category
+    sport
+    price
+    oldPrice
+    rating
+    reviews
+    badge
+    description
+    image
+    images
+    stock
+    stockTracked
+    offerPrice
+    offerLabel
+    offerStart
+    offerEnd
+    discountPercent
+    bogoBuyQty
+    bogoGetQty
+    comboPrice
+    comboItems
+    comboWith {
+      id
+      name
+      image
+      category
+    }
+  }
+}
+
+# Staff-only product list (includes wholesale cost) — added during integration
+# with CUSTOM_CLAIM authorization once role claims exist. Never expose costPrice
+# on the PUBLIC query above.
+
+query GetProfile($id: String!) @auth(level: USER) {
+  profile(id: $id) {
+    id
+    email
+    displayName
+    role
+    createdAt
+  }
+}

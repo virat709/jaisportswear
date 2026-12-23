@@ -1,0 +1,6 @@
+connectorId: "default"
+generateSdk:
+  typescript:
+    enabled: true
+    outputDir: "../dataconnect-generated/typescript"
+    sdkVersion: "v1"
