@@ -540,16 +540,6 @@ a { color: inherit; text-decoration: none; }
 }
 .auth-google-btn:hover { background: #f2f4f8; transform: none; }
 .google-g { font-weight: 900; font-size: 16px; background: linear-gradient(90deg, #4285f4, #ea4335, #fbbc05, #34a853); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.phone-auth { margin-top: 20px; }
-.phone-auth label { display: block; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .8px; color: var(--muted); margin-bottom: 6px; }
-.phone-row { display: flex; gap: 10px; }
-.phone-row input {
-  flex: 1; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius-sm);
-  background: var(--surface); color: var(--text); font-size: 16px; outline: none;
-}
-.phone-row input:focus { border-color: var(--red); }
-.phone-row .btn { flex: none; white-space: nowrap; }
-@media (min-width: 601px) { .phone-row input { font-size: 14px; } }
 .auth-switch { color: var(--muted); font-size: 13px; margin: 18px 0 0; text-align: center; }
 .auth-switch button { border: none; background: none; color: var(--red-bright); font-weight: 700; padding: 0; }
 
