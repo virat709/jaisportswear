@@ -111,6 +111,20 @@ async function uploadToStorage(fileName) {
   return `https://firebasestorage.googleapis.com/v0/b/${bucket}/o/${encodeURIComponent(`products/${fileName}`)}?alt=media&token=${body.downloadTokens}`;
 }
 
+// Duplicate guard: seeding twice would create a second catalog with new UUIDs.
+const existing = await gql(
+  `query ListProducts { products(limit: 500) { id } }`,
+  {}
+).catch(() => null);
+const existingCount = existing?.products?.length || 0;
+if (existingCount > 0 && !process.argv.includes('--force')) {
+  console.error(
+    `Catalog already has ${existingCount} products. Seeding again would DUPLICATE it with new UUIDs. ` +
+      'If you really want to re-seed, pass --force (existing rows are kept; manage duplicates in the console).'
+  );
+  process.exit(1);
+}
+
 console.log(`Seeding ${products.length} products (storage=${withStorage})...`);
 for (const product of products) {
   const fileName = `${product.image.split('/').pop()}`;
