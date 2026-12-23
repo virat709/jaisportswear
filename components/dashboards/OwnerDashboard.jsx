@@ -106,13 +106,16 @@ export default function OwnerDashboard() {
     () => dailySales.filter((d) => d.status === 'pending'),
     [dailySales]
   );
-  const todaysApprovedSale = useMemo(
-    () =>
-      dailySales
-        .filter((d) => d.status === 'approved' && d.date === todayKey())
-        .reduce((sum, d) => sum + (d.totalSale || 0), 0),
-    [dailySales]
-  );
+  const todaysApprovedSale = useMemo(() => {
+    const todays = dailySales
+      .filter((d) => d.status === 'approved' && d.date === todayKey())
+      .sort((a, b) => (a.reviewedAt?.getTime?.() || 0) - (b.reviewedAt?.getTime?.() || 0));
+    if (todays.length === 0) return 0;
+    // Online total counts once per day (from the earliest approved report);
+    // manual totals from every approved report count in full.
+    const manualSum = todays.reduce((s, d) => s + (d.manualTotal ?? Math.max(0, (d.totalSale || 0) - (d.systemTotal || 0))), 0);
+    return manualSum + (todays[0].systemTotal || 0);
+  }, [dailySales]);
 
   const reviewDaily = async (report, approve) => {
     setBusyId(report.docId);

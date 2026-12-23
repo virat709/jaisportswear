@@ -69,6 +69,7 @@ export interface CreateOrderVariables {
   orderNumber: string;
   customerId?: UUIDString | null;
   email?: string | null;
+  phone?: string | null;
   firstName?: string | null;
   lastName?: string | null;
   address?: string | null;

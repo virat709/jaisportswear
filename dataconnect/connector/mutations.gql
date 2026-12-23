@@ -153,6 +153,7 @@ mutation CreateOrder(
   $orderNumber: String!
   $customerId: UUID
   $email: String
+  $phone: String
   $firstName: String
   $lastName: String
   $address: String
@@ -169,6 +170,7 @@ mutation CreateOrder(
     orderNumber: $orderNumber
     customer: { id: $customerId }
     email: $email
+    phone: $phone
     firstName: $firstName
     lastName: $lastName
     address: $address

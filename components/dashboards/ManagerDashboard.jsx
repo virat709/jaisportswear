@@ -29,7 +29,7 @@ import {
   uploadProductImage,
 } from '../../lib/shopData';
 import { formatPrice } from '../../utils/formatPrice';
-import { isStockTracked } from '../../utils/pricing';
+import { effectivePrice, isStockTracked } from '../../utils/pricing';
 import ProfitTable from './ProfitTable';
 import AnalyticsPanel from './AnalyticsPanel';
 import { DashHeader, DashTabs, EmptyState, formatDate, OrderItems, StatusBadge, whatsappLink } from './shared';
@@ -194,6 +194,21 @@ export default function ManagerDashboard({ mode = 'request' }) {
     }
     if (form.comboWithId && !(Number(form.comboPrice) > 0)) {
       setError('Enter the combo price (both products together) for the combo partner.');
+      return;
+    }
+    if (form.comboWithId && comboItems.some((r) => r.productId)) {
+      setError('A product can be a combo bundle OR have a combo partner offer — not both. Remove one.');
+      return;
+    }
+    const nestedCombo = [
+      ...(form.comboWithId ? [form.comboWithId] : []),
+      ...comboItems.map((r) => r.productId).filter(Boolean),
+    ].find((pid) => {
+      const p = productById.get(String(pid));
+      return p && Array.isArray(p.comboItems) && p.comboItems.length > 0;
+    });
+    if (nestedCombo) {
+      setError('Combos cannot contain other combos. Pick plain products as components/partners.');
       return;
     }
     if (editId !== 'new' && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(editId))) {
@@ -421,31 +436,37 @@ export default function ManagerDashboard({ mode = 'request' }) {
         if (i !== index) return item;
         if (field === 'productId') {
           const product = productById.get(String(value));
-          return { ...item, productId: value, price: product ? String(product.price) : item.price };
+          return { ...item, productId: value, price: product ? String(effectivePrice(product)) : item.price };
         }
         return { ...item, [field]: value };
       })
     );
   };
 
-  // Merged customer list for the Customers tab: stored records (from manual sales)
-  // merged with customers derived on the fly from website orders (by email).
+  // Merged customer list for the Customers tab: stored records (from manual sales,
+  // keyed by WhatsApp phone) merged with website-order customers (by phone when
+  // the order captured one, else by email) so one person appears once.
   const customersMerged = useMemo(() => {
-    const byEmail = new Map();
-    const ensure = (email) => {
-      const key = (email || '').trim().toLowerCase();
-      if (!byEmail.has(key)) {
-        byEmail.set(key, {
-          key, docId: null, name: '', phone: '', email: key,
+    const byKey = new Map();
+    const ensure = (key) => {
+      const k = String(key || '').trim().toLowerCase();
+      if (!byKey.has(k)) {
+        byKey.set(k, {
+          key: k, docId: null, name: '', phone: '', email: k.includes('@') ? k : '',
           totalSpent: 0, purchaseCount: 0, lastPurchaseAt: null,
         });
       }
-      return byEmail.get(key);
+      return byKey.get(k);
     };
 
     for (const order of orders) {
-      if (order.status === 'cancelled' || !order.email) continue;
-      const row = ensure(order.email);
+      if (order.status === 'cancelled') continue;
+      const orderPhone = normalizePhone(order.phone);
+      const orderEmail = (order.email || '').trim().toLowerCase();
+      if (!orderPhone && !orderEmail) continue;
+      const row = ensure(orderPhone || orderEmail);
+      if (orderPhone) row.phone = orderPhone;
+      if (orderEmail) row.email = orderEmail;
       row.name = `${order.firstName || ''} ${order.lastName || ''}`.trim() || row.name;
       row.totalSpent += order.total || 0;
       row.purchaseCount += 1;
@@ -453,11 +474,14 @@ export default function ManagerDashboard({ mode = 'request' }) {
       if (!row.lastPurchaseAt || when > (row.lastPurchaseAt?.toMillis?.() || 0)) row.lastPurchaseAt = order.createdAt;
     }
 
-    const merged = new Map(byEmail);
+    const merged = new Map(byKey);
     for (const stored of storedCustomers) {
       const emailKey = (stored.email || '').trim().toLowerCase();
       const phoneKey = normalizePhone(stored.phone || stored.docId);
-      const existing = (emailKey && merged.get(emailKey)) || null;
+      const existing =
+        (phoneKey && [...merged.values()].find((r) => r.phone && normalizePhone(r.phone) === phoneKey)) ||
+        (emailKey && [...merged.values()].find((r) => r.email === emailKey)) ||
+        null;
       const row = existing || {
         key: emailKey || phoneKey, docId: stored.docId, name: stored.name || '', phone: phoneKey,
         email: emailKey, totalSpent: 0, purchaseCount: 0, lastPurchaseAt: null,
@@ -470,7 +494,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
       row.purchaseCount += stored.purchaseCount || 0;
       const when = stored.lastPurchaseAt?.toMillis?.() || 0;
       if (!row.lastPurchaseAt || when > (row.lastPurchaseAt?.toMillis?.() || 0)) row.lastPurchaseAt = stored.lastPurchaseAt;
-      merged.set(row.key && row.key.includes('@') ? row.key : emailKey || phoneKey, row);
+      merged.set(row.key, row);
     }
 
     // Stored customers with no email at all (phone-only from sales).
@@ -529,14 +553,23 @@ export default function ManagerDashboard({ mode = 'request' }) {
         });
       }
     });
-    for (const item of items) {
-      const product = productById.get(String(item.productId));
+    if (items.some((item) => !(item.price > 0))) {
+      setError('Every item needs a price greater than 0. If an item is free, add a note explaining it.');
+      return;
+    }
+    // Aggregate duplicate rows per product before comparing against availability.
+    const qtyByProduct = new Map();
+    items.forEach((item) => {
+      qtyByProduct.set(String(item.productId), (qtyByProduct.get(String(item.productId)) || 0) + item.qty);
+    });
+    for (const [productId, qtySum] of qtyByProduct) {
+      const product = productById.get(productId);
       if (product && isStockTracked(product)) {
-        const available = product.stock - (pendingById.get(String(item.productId)) || 0);
-        if (item.qty > available) {
+        const available = product.stock - (pendingById.get(productId) || 0);
+        if (qtySum > available) {
           setError(
             `Only ${Math.max(available, 0)} available for “${product.name}” (stock ${product.stock}` +
-              `${pendingById.get(String(item.productId)) ? `, ${pendingById.get(String(item.productId))} already in pending sales` : ''}). ` +
+              `${pendingById.get(productId) ? `, ${pendingById.get(productId)} already in pending sales` : ''}). ` +
               'Record a buy first or reduce the quantity.'
           );
           return;

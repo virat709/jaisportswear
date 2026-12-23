@@ -10,7 +10,7 @@ import { useAuth } from '../context/AuthContext';
 import { bogoFreeUnits, isStockTracked } from '../utils/pricing';
 
 const initialForm = {
-  email: '', firstName: '', lastName: '', address: '',
+  email: '', phone: '', firstName: '', lastName: '', address: '',
   city: '', zip: '', paymentMethod: 'cod',
 };
 
@@ -105,6 +105,7 @@ export default function CheckoutModal({ open, onClose }) {
         orderNumber: newOrderNumber,
         customerUid: user?.uid || null,
         email: form.email.trim(),
+        phone: form.phone.trim() || null,
         firstName: form.firstName.trim(),
         lastName: form.lastName.trim(),
         address: form.address.trim(),
@@ -156,6 +157,7 @@ export default function CheckoutModal({ open, onClose }) {
               <fieldset>
                 <legend>Contact &amp; delivery</legend>
                 <input type="email" name="email" aria-label="Email address" placeholder="Email address" required value={form.email} onChange={update} />
+                <input type="tel" name="phone" aria-label="WhatsApp phone number (optional)" placeholder="WhatsApp number (optional)" inputMode="tel" autoComplete="tel" value={form.phone} onChange={update} />
                 <div className="field-row">
                   <input name="firstName" aria-label="First name" placeholder="First name" required value={form.firstName} onChange={update} />
                   <input name="lastName" aria-label="Last name" placeholder="Last name" required value={form.lastName} onChange={update} />

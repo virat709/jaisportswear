@@ -2542,6 +2542,7 @@ export interface CreateOrderVariables {
   orderNumber: string;
   customerId?: UUIDString | null;
   email?: string | null;
+  phone?: string | null;
   firstName?: string | null;
   lastName?: string | null;
   address?: string | null;
@@ -2575,6 +2576,7 @@ const createOrderVars: CreateOrderVariables = {
   orderNumber: ..., 
   customerId: ..., // optional
   email: ..., // optional
+  phone: ..., // optional
   firstName: ..., // optional
   lastName: ..., // optional
   address: ..., // optional
@@ -2591,7 +2593,7 @@ const createOrderVars: CreateOrderVariables = {
 // You can use the `await` keyword to wait for the promise to resolve.
 const { data } = await createOrder(createOrderVars);
 // Variables can be defined inline as well.
-const { data } = await createOrder({ id: ..., orderNumber: ..., customerId: ..., email: ..., firstName: ..., lastName: ..., address: ..., city: ..., zip: ..., paymentMethod: ..., subtotal: ..., shipping: ..., total: ..., status: ..., });
+const { data } = await createOrder({ id: ..., orderNumber: ..., customerId: ..., email: ..., phone: ..., firstName: ..., lastName: ..., address: ..., city: ..., zip: ..., paymentMethod: ..., subtotal: ..., shipping: ..., total: ..., status: ..., });
 
 // You can also pass in a `DataConnect` instance to the action shortcut function.
 const dataConnect = getDataConnect(connectorConfig);
@@ -2618,6 +2620,7 @@ const createOrderVars: CreateOrderVariables = {
   orderNumber: ..., 
   customerId: ..., // optional
   email: ..., // optional
+  phone: ..., // optional
   firstName: ..., // optional
   lastName: ..., // optional
   address: ..., // optional
@@ -2633,7 +2636,7 @@ const createOrderVars: CreateOrderVariables = {
 // Call the `createOrderRef()` function to get a reference to the mutation.
 const ref = createOrderRef(createOrderVars);
 // Variables can be defined inline as well.
-const ref = createOrderRef({ id: ..., orderNumber: ..., customerId: ..., email: ..., firstName: ..., lastName: ..., address: ..., city: ..., zip: ..., paymentMethod: ..., subtotal: ..., shipping: ..., total: ..., status: ..., });
+const ref = createOrderRef({ id: ..., orderNumber: ..., customerId: ..., email: ..., phone: ..., firstName: ..., lastName: ..., address: ..., city: ..., zip: ..., paymentMethod: ..., subtotal: ..., shipping: ..., total: ..., status: ..., });
 
 // You can also pass in a `DataConnect` instance to the `MutationRef` function.
 const dataConnect = getDataConnect(connectorConfig);

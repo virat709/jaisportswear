@@ -36,8 +36,10 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
     const activeOrders = data.orders.filter((o) => o.status !== 'cancelled' && inPeriod(o.createdAt));
     // Only approved manual sales count as revenue (legacy/demo sales have no
     // status field and count as already-applied); pending/rejected don't.
+    // Attribution uses the sale's business date (falls back to createdAt).
+    const saleDateKey = (s) => (s.date ? String(s.date).slice(0, 10) : dateKeyOf(s.createdAt));
     const activeManual = data.manualSales.filter(
-      (s) => (!s.status || s.status === 'approved') && inPeriod(s.createdAt)
+      (s) => (!s.status || s.status === 'approved') && (!cutoff || saleDateKey(s) >= cutoff)
     );
     const activeBuys = data.movements.filter((m) => m.type === 'buy' && inPeriod(m.createdAt));
 
@@ -81,7 +83,8 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
       revByDate.set(key, revByDate.get(key) + (order.items || []).reduce((s, it) => s + it.qty * it.price, 0));
     }
     for (const sale of data.manualSales) {
-      const key = dateKeyOf(sale.createdAt);
+      if (sale.status && sale.status !== 'approved') continue;
+      const key = sale.date ? String(sale.date).slice(0, 10) : dateKeyOf(sale.createdAt);
       if (!revByDate.has(key)) continue;
       revByDate.set(key, revByDate.get(key) + (sale.total || 0));
     }
