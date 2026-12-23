@@ -114,6 +114,13 @@ Placed orders decrement tracked stock and write `sell` entries to `stockMovement
 approved buys write `buy` entries. Products show stock status on their cards once tracked
 (stock > 0 or a cost price recorded); untracked products remain purchasable as before.
 
+## Database decision
+
+Ship the client demo on Firebase first. After launch validation, migrate **fully** to
+Supabase (Auth + Postgres, Storage later) for SQL reporting and atomic stock
+transactions — see `docs/supabase-migration.md` for the schema, RLS/RPC plan, and
+file-by-file swap map. A hybrid (Firebase Auth + Supabase DB) is intentionally avoided.
+
 ## Deployment checklist (deferred to publish time)
 
 The app currently runs as a demo/preview (local catalog fallback, dev-preview portals).
