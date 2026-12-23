@@ -12,6 +12,7 @@ import {
   fetchRequests,
   fetchStockMovements,
   fetchUsers,
+  provisionUser,
   rejectRequest,
   reviewDailySale,
   setUserRole,
@@ -69,6 +70,7 @@ export default function OwnerDashboard() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [provisionForm, setProvisionForm] = useState({ email: '', password: '', role: 'manager' });
 
   const reload = useCallback(async () => {
     try {
@@ -178,6 +180,32 @@ export default function OwnerDashboard() {
       setMessage(`Password reset email sent to ${email}.`);
     } catch (err) {
       setError('Could not send the reset email. Please try again.');
+    }
+  };
+
+  const submitProvision = async (e) => {
+    e.preventDefault();
+    setError('');
+    setMessage('');
+    const email = provisionForm.email.trim().toLowerCase();
+    if (!email.includes('@') || provisionForm.password.length < 6) {
+      setError('Enter a valid email and a password of at least 6 characters.');
+      return;
+    }
+    setBusyId('provision');
+    try {
+      const result = await provisionUser(email, provisionForm.password, provisionForm.role);
+      setMessage(
+        result.created
+          ? `Account created for ${email} as ${provisionForm.role}. Share the password you set — they sign in at /login with it.`
+          : `${email} already had an account — role set to ${provisionForm.role}. Ask them to sign out/in with their existing password.`
+      );
+      setProvisionForm({ email: '', password: '', role: 'manager' });
+      await reload();
+    } catch (err) {
+      setError(err.message || 'Could not create/grant access. Please try again.');
+    } finally {
+      setBusyId('');
     }
   };
 
@@ -386,6 +414,53 @@ export default function OwnerDashboard() {
 
       <section className="dash-card dash-sec-users">
         <h2>Users &amp; roles</h2>
+        <form onSubmit={submitProvision} className="dash-form" style={{ marginBottom: 20 }}>
+          <div className="field-row">
+            <div className="dash-field">
+              <label htmlFor="prov-email">Email</label>
+              <input
+                id="prov-email"
+                type="email"
+                required
+                autoComplete="off"
+                value={provisionForm.email}
+                onChange={(e) => setProvisionForm((p) => ({ ...p, email: e.target.value }))}
+                placeholder="manager@example.com"
+              />
+            </div>
+            <div className="dash-field">
+              <label htmlFor="prov-password">Password (for new accounts)</label>
+              <input
+                id="prov-password"
+                type="password"
+                required
+                minLength={6}
+                autoComplete="new-password"
+                value={provisionForm.password}
+                onChange={(e) => setProvisionForm((p) => ({ ...p, password: e.target.value }))}
+                placeholder="At least 6 characters"
+              />
+            </div>
+            <div className="dash-field">
+              <label htmlFor="prov-role">Role</label>
+              <select
+                id="prov-role"
+                value={provisionForm.role}
+                onChange={(e) => setProvisionForm((p) => ({ ...p, role: e.target.value }))}
+              >
+                <option value="manager">manager</option>
+                <option value="customer">customer</option>
+              </select>
+            </div>
+          </div>
+          <button type="submit" className="btn btn-primary" disabled={busyId === 'provision'}>
+            {busyId === 'provision' ? 'Working…' : 'Create account / grant access'}
+          </button>
+          <p className="dash-hint">
+            New email → creates their login with this password. Existing account with the same email → only the role is
+            granted (their password stays unchanged). They must sign out/in once to receive the manager access.
+          </p>
+        </form>
         {users.length === 0 ? (
           <EmptyState>No user profiles yet. Accounts appear here after their first sign-in.</EmptyState>
         ) : (
