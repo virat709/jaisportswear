@@ -48,8 +48,15 @@ export function whatsappLink(phone, name) {
 }
 
 export function formatDate(value) {
-  const date = value?.toDate?.() || (value instanceof Date ? value : null);
-  if (!date) return '—';
+  let date = null;
+  if (value?.toDate) date = value.toDate();
+  else if (value instanceof Date) date = value;
+  else if (typeof value === 'string') {
+    const m = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    // Date-only strings are business dates: parse as a local calendar date.
+    date = m && value.length === 10 ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(value);
+  }
+  if (!date || Number.isNaN(date.getTime())) return '—';
   return date.toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
 }
 

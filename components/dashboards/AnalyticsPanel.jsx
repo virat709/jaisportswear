@@ -1,8 +1,9 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { dateKeyOf, todayKey } from '../../lib/shopData';
+import { dateKeyOf, normalizePhone, todayKey } from '../../lib/shopData';
 import { formatPrice } from '../../utils/formatPrice';
+import { bogoFreeUnits } from '../../utils/pricing';
 
 /**
  * Analytics for manager/owner, computed from real orders + approved manual
@@ -49,14 +50,36 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
     const byProduct = new Map();
     const byCategory = new Map();
 
-    const addItem = (id, name, qty, price) => {
+    const addItem = (item, qty, price) => {
+      const id = item.id || item.productId;
       const product = productById.get(String(id));
-      const cost = product?.costPrice || 0;
       const amount = qty * price;
       revenue += amount;
-      profit += (price - cost) * qty;
-      unitsSold += qty;
-      const row = byProduct.get(String(id)) || { name: name || product?.name || String(id), qty: 0, amount: 0 };
+
+      const comps = Array.isArray(item.comboItems) && item.comboItems.length > 0
+        ? item.comboItems
+        : Array.isArray(product?.comboItems) && product.comboItems.length > 0
+          ? product.comboItems
+          : null;
+      let cogs = 0;
+      let units = qty;
+      if (comps) {
+        units = 0;
+        comps.forEach((comp) => {
+          const compCost = productById.get(String(comp.productId))?.costPrice || 0;
+          cogs += compCost * (comp.qty || 0) * qty;
+          units += (comp.qty || 0) * qty;
+        });
+      } else {
+        const cost = product?.costPrice || 0;
+        const free = bogoFreeUnits(item, qty);
+        cogs = cost * (qty + free);
+        units = qty + free;
+      }
+      profit += amount - cogs;
+      unitsSold += units;
+
+      const row = byProduct.get(String(id)) || { id: String(id), name: item.name || product?.name || String(id), qty: 0, amount: 0 };
       row.qty += qty;
       row.amount += amount;
       byProduct.set(String(id), row);
@@ -65,10 +88,10 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
     };
 
     for (const order of activeOrders) {
-      for (const item of order.items || []) addItem(item.id, item.name, item.qty || 0, item.price || 0);
+      for (const item of order.items || []) addItem(item, item.qty || 0, item.price || 0);
     }
     for (const sale of activeManual) {
-      for (const item of sale.items || []) addItem(item.productId, item.name, item.qty || 0, item.price || 0);
+      for (const item of sale.items || []) addItem(item, item.qty || 0, item.price || 0);
     }
 
     const boughtAmount = activeBuys.reduce((s, m) => s + (m.amount || 0), 0);
@@ -97,9 +120,27 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
       statusCounts[s] = (statusCounts[s] || 0) + 1;
     }
 
+    // Distinct customers: union phone/email identities (a manual sale carries
+    // both, an online order may carry both after checkout phone capture).
+    const identityLinks = new Map(); // email -> phone
+    activeManual.forEach((s) => {
+      const phone = normalizePhone(s.phone);
+      const email = (s.email || '').trim().toLowerCase();
+      if (phone && email) identityLinks.set(email, phone);
+    });
     const customerKeys = new Set();
-    activeOrders.forEach((o) => { if (o.email) customerKeys.add(o.email.toLowerCase()); });
-    activeManual.forEach((s) => { if (s.phone) customerKeys.add(s.phone); });
+    activeOrders.forEach((o) => {
+      const email = (o.email || '').trim().toLowerCase();
+      const phone = normalizePhone(o.phone);
+      const key = (email && identityLinks.get(email)) || phone || email;
+      if (key) customerKeys.add(key);
+    });
+    activeManual.forEach((s) => {
+      const phone = normalizePhone(s.phone);
+      const email = (s.email || '').trim().toLowerCase();
+      const key = phone || identityLinks.get(email) || email;
+      if (key) customerKeys.add(key);
+    });
 
     return {
       revenue,
@@ -241,7 +282,7 @@ export default function AnalyticsPanel({ products = [], orders = [], movements =
                 <thead><tr><th>Product</th><th>Qty sold</th><th>Revenue</th></tr></thead>
                 <tbody>
                   {stats.topProducts.map((row) => (
-                    <tr key={row.name}>
+                    <tr key={row.id}>
                       <td>{row.name}</td>
                       <td>{row.qty}</td>
                       <td>{formatPrice(Math.round(row.amount))}</td>

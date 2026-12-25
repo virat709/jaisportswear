@@ -104,7 +104,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
   const [comboItems, setComboItems] = useState([]); // [{productId, qty}] for combo products
   const [busy, setBusy] = useState(false);
 
-  const [buy, setBuy] = useState({ productId: '', qty: '', costPrice: '', supplier: '', date: new Date().toISOString().slice(0, 10) });
+  const [buy, setBuy] = useState({ productId: '', qty: '', costPrice: '', supplier: '', date: todayKey() });
 
   const reload = useCallback(async () => {
     const [fetchedProducts, fetchedOrders, fetchedMovements, fetchedDaily, fetchedSales, fetchedCustomers] =
@@ -149,19 +149,19 @@ export default function ManagerDashboard({ mode = 'request' }) {
       price: String(p.price ?? ''), oldPrice: p.oldPrice ? String(p.oldPrice) : '',
       rating: String(p.rating ?? 4.5), reviews: String(p.reviews ?? 0),
       badge: p.badge || '', description: p.description || '',
-      stock: String(p.stock ?? 0), costPrice: p.costPrice ? String(p.costPrice) : '',
+      stock: typeof p.stock === 'number' ? String(p.stock) : '', costPrice: p.costPrice ? String(p.costPrice) : '',
       offerPrice: p.offerPrice ? String(p.offerPrice) : '',
       offerLabel: p.offerLabel || '', offerStart: p.offerStart || '', offerEnd: p.offerEnd || '',
       discountPercent: p.discountPercent ? String(p.discountPercent) : '',
       bogoBuyQty: p.bogoBuyQty ? String(p.bogoBuyQty) : '',
       bogoGetQty: p.bogoGetQty ? String(p.bogoGetQty) : '',
-      comboWithId: p.comboWithId ? String(p.comboWithId) : '',
+      comboWithId: p.comboWithId ? String(p.comboWithId).replaceAll('-', '') : '',
       comboPrice: p.comboPrice ? String(p.comboPrice) : '',
       imagesText: (Array.isArray(p.images) && p.images.length > 0 ? p.images : p.image ? [p.image] : []).join('\n'),
     });
     setComboItems(
       (Array.isArray(p.comboItems) ? p.comboItems : []).map((c) => ({
-        productId: String(c.productId ?? c.id ?? ''),
+        productId: String(c.productId ?? c.id ?? '').replaceAll('-', ''),
         qty: String(c.qty ?? 1),
       }))
     );
@@ -252,7 +252,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
         .map((row) => {
           const partner = productById.get(String(row.productId));
           return partner
-            ? { productId: row.productId, name: partner.name, qty: Math.max(1, Number(row.qty) || 1), price: partner.price }
+            ? { productId: row.productId, name: partner.name, qty: Math.max(1, Number(row.qty) || 1), price: effectivePrice(partner) }
             : null;
         })
         .filter(Boolean);
@@ -275,8 +275,9 @@ export default function ManagerDashboard({ mode = 'request' }) {
         description: form.description.trim(),
         image: images[0],
         images,
-        stock: Math.max(0, Number(form.stock) || 0),
-        costPrice: Math.max(0, Number(form.costPrice) || 0),
+        // Blank stock = leave untracked (null); blank cost = omit (preserves stored cost).
+        stock: form.stock === '' ? null : Math.max(0, Math.floor(Number(form.stock) || 0)),
+        ...(form.costPrice === '' ? {} : { costPrice: Math.max(0, Math.round(Number(form.costPrice) || 0)) }),
         offerPrice: Number(form.offerPrice) > 0 ? Number(form.offerPrice) : null,
         offerLabel: Number(form.offerPrice) > 0 ? (form.offerLabel.trim() || 'Special offer') : null,
         offerStart: Number(form.offerPrice) > 0 && form.offerStart ? form.offerStart : null,
@@ -443,6 +444,8 @@ export default function ManagerDashboard({ mode = 'request' }) {
     );
   };
 
+  const millisOf = (v) => (v instanceof Date ? v.getTime() : v?.toMillis?.() || 0);
+
   // Merged customer list for the Customers tab: stored records (from manual sales,
   // keyed by WhatsApp phone) merged with website-order customers (by phone when
   // the order captured one, else by email) so one person appears once.
@@ -470,14 +473,16 @@ export default function ManagerDashboard({ mode = 'request' }) {
       row.name = `${order.firstName || ''} ${order.lastName || ''}`.trim() || row.name;
       row.totalSpent += order.total || 0;
       row.purchaseCount += 1;
-      const when = order.createdAt?.toMillis?.() || 0;
-      if (!row.lastPurchaseAt || when > (row.lastPurchaseAt?.toMillis?.() || 0)) row.lastPurchaseAt = order.createdAt;
+      const when = millisOf(order.createdAt);
+      if (!row.lastPurchaseAt || when > millisOf(row.lastPurchaseAt)) row.lastPurchaseAt = order.createdAt;
     }
 
     const merged = new Map(byKey);
     for (const stored of storedCustomers) {
       const emailKey = (stored.email || '').trim().toLowerCase();
-      const phoneKey = normalizePhone(stored.phone || stored.docId);
+      const phoneKey = stored.phone && !String(stored.phone).startsWith('email:')
+        ? normalizePhone(stored.phone)
+        : '';
       const existing =
         (phoneKey && [...merged.values()].find((r) => r.phone && normalizePhone(r.phone) === phoneKey)) ||
         (emailKey && [...merged.values()].find((r) => r.email === emailKey)) ||
@@ -492,8 +497,8 @@ export default function ManagerDashboard({ mode = 'request' }) {
       if (emailKey) row.email = emailKey;
       row.totalSpent += stored.totalSpent || 0;
       row.purchaseCount += stored.purchaseCount || 0;
-      const when = stored.lastPurchaseAt?.toMillis?.() || 0;
-      if (!row.lastPurchaseAt || when > (row.lastPurchaseAt?.toMillis?.() || 0)) row.lastPurchaseAt = stored.lastPurchaseAt;
+      const when = millisOf(stored.lastPurchaseAt);
+      if (!row.lastPurchaseAt || when > millisOf(row.lastPurchaseAt)) row.lastPurchaseAt = stored.lastPurchaseAt;
       merged.set(row.key, row);
     }
 
@@ -504,7 +509,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
       if (!list.some((r) => r.docId === stored.docId)) {
         list.push({
           key: stored.docId, docId: stored.docId, name: stored.name || '',
-          phone: normalizePhone(stored.phone || stored.docId), email: '',
+          phone: stored.phone && !String(stored.phone).startsWith('email:') ? normalizePhone(stored.phone) : '', email: '',
           totalSpent: stored.totalSpent || 0, purchaseCount: stored.purchaseCount || 0,
           lastPurchaseAt: stored.lastPurchaseAt || null,
         });
@@ -512,7 +517,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
     });
 
     return list.sort(
-      (a, b) => (b.lastPurchaseAt?.toMillis?.() || 0) - (a.lastPurchaseAt?.toMillis?.() || 0)
+      (a, b) => millisOf(b.lastPurchaseAt) - millisOf(a.lastPurchaseAt)
     );
   }, [storedCustomers, orders]);
 
@@ -666,6 +671,22 @@ export default function ManagerDashboard({ mode = 'request' }) {
     setBusy(true);
     try {
       const byProduct = new Map();
+      // Populate online quantities from today's website orders so the owner's
+      // per-product breakdown shows real online figures (not zeros).
+      orders
+        .filter((o) => o.status !== 'cancelled' && dateKeyOf(o.createdAt) === dailyDate)
+        .forEach((order) => {
+          (order.items || []).forEach((item) => {
+            const key = String(item.id);
+            const row = byProduct.get(key) || {
+              productId: item.id, name: item.name, price: item.price,
+              qtyOnline: 0, amountOnline: 0, qtyManual: 0, amountManual: 0, amountTotal: 0,
+            };
+            row.qtyOnline += item.qty || 0;
+            row.amountOnline += (item.qty || 0) * (item.price || 0);
+            byProduct.set(key, row);
+          });
+        });
       submittable.forEach((sale) => {
         (sale.items || []).forEach((item) => {
           const key = String(item.productId);
@@ -681,7 +702,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
       const entries = [...byProduct.values()].map((row) => ({
         ...row,
         rateManual: row.qtyManual > 0 ? Math.round((row.amountManual / row.qtyManual) * 100) / 100 : row.price,
-        amountTotal: row.amountManual,
+        amountTotal: row.amountOnline + row.amountManual,
       }));
       const manualTotal = submittable.reduce((s, sale) => s + (sale.total || 0), 0);
       await submitDailySale({
@@ -981,7 +1002,7 @@ export default function ManagerDashboard({ mode = 'request' }) {
               <select id="buy-product" required value={buy.productId} onChange={(e) => setBuy((p) => ({ ...p, productId: e.target.value }))}>
                 <option value="">Select product…</option>
                 {products.map((p) => (
-                  <option key={p.id} value={p.id}>{p.name} — stock {typeof p.stock === 'number' ? p.stock : 0}</option>
+                  <option key={p.id} value={p.id}>{p.name} — stock {typeof p.stock === 'number' ? p.stock : '—'}</option>
                 ))}
               </select>
             </div>

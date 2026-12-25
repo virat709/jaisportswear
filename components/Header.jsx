@@ -16,7 +16,7 @@ export default function Header({
   onCategoryClick,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const { user, role, logout } = useAuth();
+  const { user, profile, role, logout } = useAuth();
   const router = useRouter();
   const [accountOpen, setAccountOpen] = useState(false);
   const accountRef = useRef(null);
@@ -116,7 +116,7 @@ export default function Header({
               </button>
               {user && accountOpen && (
                 <div className="account-dropdown" role="menu">
-                  <p className="account-email">{user.email}<span>{role}</span></p>
+                  <p className="account-email">{user.email || profile?.displayName || user.phoneNumber || ''}<span>{role}</span></p>
                   <button type="button" role="menuitem" onClick={goAccount}>
                     {role === 'owner' ? 'Owner dashboard' : role === 'manager' ? 'Manager dashboard' : 'My account & orders'}
                   </button>

@@ -9,7 +9,7 @@ mutation CreateProfile(
   $email: String!
   $displayName: String
   $role: String
-) @auth(level: USER, insecureReason: "A signed-in user creates their own profile row") {
+) @auth(expr: "auth.uid == vars.firebaseUid") {
   profile_insert(data: { id: $id, firebaseUid: $firebaseUid, email: $email, displayName: $displayName, role: $role })
 }
 

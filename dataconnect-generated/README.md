@@ -160,6 +160,11 @@ export interface ListProductsData {
       name: string;
       image?: string | null;
       category: string;
+      price: number;
+      stock?: number | null;
+      stockTracked: boolean;
+      bogoBuyQty?: number | null;
+      bogoGetQty?: number | null;
     } & Product_Key;
     createdAt: TimestampString;
     updatedAt: TimestampString;
@@ -283,6 +288,11 @@ export interface ListProductsStaffData {
       name: string;
       image?: string | null;
       category: string;
+      price: number;
+      stock?: number | null;
+      stockTracked: boolean;
+      bogoBuyQty?: number | null;
+      bogoGetQty?: number | null;
     } & Product_Key;
     productCost?: {
       id: UUIDString;

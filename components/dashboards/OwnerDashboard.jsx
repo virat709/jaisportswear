@@ -19,6 +19,7 @@ import {
   todayKey,
 } from '../../lib/shopData';
 import { formatPrice } from '../../utils/formatPrice';
+import { isStockTracked } from '../../utils/pricing';
 import ProfitTable from './ProfitTable';
 import AnalyticsPanel from './AnalyticsPanel';
 import { DashHeader, DashTabs, EmptyState, formatDate, OrderItems, StatusBadge } from './shared';
@@ -517,7 +518,7 @@ export default function OwnerDashboard() {
             <tbody>
               {products.map((p) => {
                 const stock = typeof p.stock === 'number' ? p.stock : 0;
-                const tracked = typeof p.stock === 'number' && (stock > 0 || (p.costPrice || 0) > 0);
+                const tracked = isStockTracked(p);
                 return (
                   <tr key={p.id} className={!tracked ? 'row-muted' : stock <= 5 ? 'row-low' : ''}>
                     <td>{p.name}</td>

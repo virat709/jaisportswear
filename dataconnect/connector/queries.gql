@@ -3,7 +3,7 @@
 # CUSTOM_CLAIM role = Firebase Auth custom claim { role: "customer"|"manager"|"owner" }.
 
 query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catalog browsing") {
-  products(limit: 1000, orderBy: [{ id: ASC }]) {
+  products(limit: 1000, orderBy: [{ createdAt: ASC }]) {
     id
     name
     category
@@ -32,6 +32,11 @@ query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catal
       name
       image
       category
+      price
+      stock
+      stockTracked
+      bogoBuyQty
+      bogoGetQty
     }
     createdAt
     updatedAt
@@ -40,7 +45,7 @@ query ListProducts @auth(level: PUBLIC, insecureReason: "Public storefront catal
 
 query ListProductsStaff
 @auth(expr: "auth.token.role == 'manager' || auth.token.role == 'owner'") {
-  products(limit: 1000, orderBy: [{ id: ASC }]) {
+  products(limit: 1000, orderBy: [{ createdAt: ASC }]) {
     id
     name
     category
@@ -69,6 +74,11 @@ query ListProductsStaff
       name
       image
       category
+      price
+      stock
+      stockTracked
+      bogoBuyQty
+      bogoGetQty
     }
     productCost {
       id

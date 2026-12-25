@@ -40,6 +40,9 @@ export default function ProductCard({ product, onAdd }) {
         const partnerPrice = Math.max(0, (Number(product.comboPrice) || 0) - offer.effective);
         onAdd(
           {
+            // Full partner snapshot (stock/BOGO fields included) so cart caps
+            // and checkout deductions treat the partner like a normal product.
+            ...(product.comboPartner || {}),
             id: product.comboWithId,
             name: product.comboWithName || 'Combo item',
             image: product.comboWithImage || product.image,

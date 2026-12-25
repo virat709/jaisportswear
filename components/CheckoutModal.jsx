@@ -15,7 +15,18 @@ const initialForm = {
 };
 
 export default function CheckoutModal({ open, onClose }) {
-  const { items, count, subtotal, clearCart } = useCart();
+  const { items, count, subtotal, clearCart, syncWithCatalog } = useCart();
+
+  // Re-price/re-validate the cart against the freshest catalog when checkout opens
+  // (offers may have expired or prices changed since the cart was saved).
+  useEffect(() => {
+    if (!open) return;
+    fetchProducts()
+      .then((catalog) => {
+        if (catalog && catalog.length > 0) syncWithCatalog(catalog);
+      })
+      .catch(() => {});
+  }, [open, syncWithCatalog]);
   const { user } = useAuth();
   const [form, setForm] = useState(initialForm);
   const [placed, setPlaced] = useState(false);
@@ -119,8 +130,12 @@ export default function CheckoutModal({ open, onClose }) {
       });
     } catch (err) {
       // Never fake success: keep the cart intact and let the customer retry.
-      console.warn('[checkout] could not save order to Firestore:', err);
-      setError('Could not place your order due to a network problem. Your cart is saved — please try again.');
+      console.warn('[checkout] could not save order:', err);
+      setError(
+        err?.message && /seed|local demo|database record/i.test(err.message)
+          ? err.message
+          : 'Could not place your order due to a network problem. Your cart is saved — please try again.'
+      );
       setSubmitting(false);
       return;
     }

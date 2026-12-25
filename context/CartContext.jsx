@@ -44,7 +44,7 @@ export function CartProvider({ children }) {
                 item &&
                 typeof item.id !== 'undefined' &&
                 typeof item.name === 'string' &&
-                typeof item.image === 'string' &&
+                (typeof item.image === 'string' || item.image == null) &&
                 Number.isFinite(item.price) &&
                 Number.isFinite(item.qty) &&
                 item.qty > 0
@@ -96,18 +96,21 @@ export function CartProvider({ children }) {
           comboItems: Array.isArray(product.comboItems) ? product.comboItems : undefined,
           bogoBuyQty: Number(product.bogoBuyQty) || 0,
           bogoGetQty: Number(product.bogoGetQty) || 0,
+          stockCap: cartCapFor(product),
         },
       ];
     });
   }, []);
 
   const updateQty = useCallback((key, qty) => {
-    const clamped = Math.min(Math.max(Math.floor(qty) || 0, 0), 99);
-    setItems((prev) =>
-      clamped <= 0
-        ? prev.filter((item) => item.key !== key)
-        : prev.map((item) => (item.key === key ? { ...item, qty: clamped } : item))
-    );
+    setItems((prev) => {
+      const item = prev.find((i) => i.key === key);
+      const cap = typeof item?.stockCap === 'number' ? item.stockCap : 99;
+      const clamped = Math.min(Math.max(Math.floor(qty) || 0, 0), cap);
+      return clamped <= 0
+        ? prev.filter((i) => i.key !== key)
+        : prev.map((i) => (i.key === key ? { ...i, qty: clamped } : i));
+    });
   }, []);
 
   const removeItem = useCallback((key) => {
@@ -149,6 +152,7 @@ export function CartProvider({ children }) {
             comboItems: Array.isArray(product.comboItems) ? product.comboItems : undefined,
             bogoBuyQty: Number(product.bogoBuyQty) || 0,
             bogoGetQty: Number(product.bogoGetQty) || 0,
+            stockCap: cap,
             qty: Math.min(item.qty, cap),
           };
         })

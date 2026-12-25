@@ -1,6 +1,7 @@
 'use client';
 
 import { formatPrice } from '../../utils/formatPrice';
+import { bogoFreeUnits } from '../../utils/pricing';
 
 /**
  * Per-product buying price / selling price / profit view.
@@ -15,8 +16,9 @@ export default function ProfitTable({ products = [], orders = [], movements = []
     if (order.status === 'cancelled') continue;
     for (const item of order.items || []) {
       const key = String(item.id);
-      const row = soldById.get(key) || { qty: 0, amount: 0 };
+      const row = soldById.get(key) || { qty: 0, amount: 0, free: 0 };
       row.qty += item.qty || 0;
+      row.free += bogoFreeUnits(item, item.qty || 0);
       row.amount += (item.price || 0) * (item.qty || 0);
       soldById.set(key, row);
     }
@@ -63,13 +65,24 @@ export default function ProfitTable({ products = [], orders = [], movements = []
   let totalSold = 0;
   let totalProfit = 0;
 
+  const productById = new Map(products.map((p) => [String(p.id), p]));
   const rows = products.map((p) => {
-    const cost = p.costPrice || 0;
-    const sold = soldById.get(String(p.id)) || { qty: 0, amount: 0 };
+    // Standalone combos: unit cost is the sum of component costs, not the
+    // combo row's own (usually unset) cost price.
+    const comboCost =
+      Array.isArray(p.comboItems) && p.comboItems.length > 0
+        ? p.comboItems.reduce(
+            (s, c) => s + (productById.get(String(c.productId))?.costPrice || 0) * (c.qty || 0),
+            0
+          )
+        : 0;
+    const cost = comboCost > 0 ? comboCost : p.costPrice || 0;
+    const sold = soldById.get(String(p.id)) || { qty: 0, amount: 0, free: 0 };
     const bought = boughtById.get(String(p.id)) || { qty: 0, amount: 0 };
     const profitUnit = cost > 0 ? p.price - cost : null;
     const margin = cost > 0 && p.price > 0 ? Math.round(((p.price - cost) / p.price) * 1000) / 10 : null;
-    const profitTotal = sold.amount - sold.qty * cost;
+    // BOGO free units ship and consume cost but bring no revenue.
+    const profitTotal = sold.amount - (sold.qty + (sold.free || 0)) * cost;
     totalBought += bought.amount;
     totalSold += sold.amount;
     totalProfit += profitTotal;
