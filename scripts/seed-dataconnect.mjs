@@ -6,8 +6,9 @@
  *   npm run seed                    Firestore-free: products only, local image paths
  *   npm run seed -- --storage       also upload photos to Firebase Storage
  *
- * The seed account must exist in Firebase Auth with the owner (or manager)
- * custom claim — see scripts/set-role-claim.mjs. Re-running merges by product
+ * Auth: set SEED_PASSWORD for the real owner account, OR omit it and the
+ * script bootstraps a temporary owner-claimed user via serviceAccountKey.json
+ * (deleted afterwards). Re-running merges by product
  * id (existing ids are kept; new rows get server-generated UUIDs on insert
  * via the CreateProduct mutation, so prefer running this once on an empty DB).
  */
@@ -30,33 +31,72 @@ for (const line of readFileSync(envPath, 'utf8').split(/\r?\n/)) {
 
 const email = process.env.SEED_EMAIL || env.NEXT_PUBLIC_OWNER_EMAIL;
 const password = process.env.SEED_PASSWORD;
-if (!email || !password) {
-  console.error('Set SEED_EMAIL and SEED_PASSWORD env vars for the (owner-claimed) seed account.');
-  process.exit(1);
-}
 
 const withStorage = process.argv.includes('--storage');
 const projectId = env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 const serviceId = 'jaisportswear-6115e-service';
 const location = 'us-east4';
-const endpoint = `https://${location}-data-connect.googleapis.com/v1/projects/${projectId}/services/${serviceId}/connectors/default`;
+const endpoint = `https://firebasedataconnect.googleapis.com/v1/projects/${projectId}/locations/${location}/services/${serviceId}/connectors/default`;
+const connectorPath = `projects/${projectId}/locations/${location}/services/${serviceId}/connectors/default`;
 
-// 1) Sign in (Firebase Auth REST) -> ID token carrying the role claim.
-const signInRes = await fetch(
-  `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.NEXT_PUBLIC_FIREBASE_API_KEY}`,
-  {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password, returnSecureToken: true }),
+// 1) Get an ID token carrying the owner role claim.
+//    Preferred: SEED_PASSWORD env for the real owner account (sign-in REST).
+//    Fallback (no password needed): bootstrap a temporary owner-claimed auth
+//    user via the Admin SDK service account, sign in as it, delete it at the end.
+let idToken = null;
+let tempUserUid = null;
+let tempAdminAuth = null;
+
+async function signIn(emailArg, passwordArg) {
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${env.NEXT_PUBLIC_FIREBASE_API_KEY}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: emailArg, password: passwordArg, returnSecureToken: true }),
+    }
+  );
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(`Sign-in failed: ${body?.error?.message || res.status}`);
   }
-);
-const signInBody = await signInRes.json();
-if (!signInRes.ok) {
-  console.error('Sign-in failed:', signInBody?.error?.message || signInRes.status);
-  process.exit(1);
+  return body;
 }
-const idToken = signInBody.idToken;
-console.log(`Signed in as ${email} (uid ${signInBody.localId})`);
+
+if (password) {
+  const body = await signIn(email, password);
+  idToken = body.idToken;
+  console.log(`Signed in as ${email} (uid ${body.localId})`);
+} else {
+  const keyPath = process.env.GOOGLE_APPLICATION_CREDENTIALS || join(root, 'serviceAccountKey.json');
+  if (!existsSync(keyPath)) {
+    console.error(
+      'No SEED_PASSWORD set and no serviceAccountKey.json found. Either set SEED_PASSWORD or place ' +
+        'the service account key at the project root (see scripts/set-role-claim.mjs).'
+    );
+    process.exit(1);
+  }
+  const { initializeApp, cert } = await import('firebase-admin/app');
+  const { getAuth } = await import('firebase-admin/auth');
+  initializeApp({ credential: cert(JSON.parse(readFileSync(keyPath, 'utf8'))) });
+  tempAdminAuth = getAuth();
+  const tempEmail = `seed-${Date.now()}@example.com`;
+  const tempPassword = `Seed-${crypto.randomUUID()}!9aA`;
+  const created = await tempAdminAuth.createUser({ email: tempEmail, password: tempPassword, emailVerified: true });
+  tempUserUid = created.uid;
+  await tempAdminAuth.setCustomUserClaims(tempUserUid, { role: 'owner' });
+  const body = await signIn(tempEmail, tempPassword);
+  idToken = body.idToken;
+  console.log(`Bootstrapped temporary owner user ${tempEmail} (uid ${tempUserUid}) for seeding`);
+}
+
+async function cleanupTempUser() {
+  if (tempUserUid && tempAdminAuth) {
+    await tempAdminAuth.deleteUser(tempUserUid).catch(() => {});
+    console.log(`Temporary seed user ${tempUserUid} deleted`);
+    tempUserUid = null;
+  }
+}
 
 // 2) Load catalog (products.js is pure data; strip ESM exports to evaluate).
 const productsSource = readFileSync(join(root, 'data', 'products.js'), 'utf8')
@@ -64,10 +104,17 @@ const productsSource = readFileSync(join(root, 'data', 'products.js'), 'utf8')
 const { products } = new Function(`${productsSource}\nreturn { products };`)();
 
 async function gql(query, variables) {
-  const res = await fetch(endpoint, {
+  const opMatch = query.trim().match(/^(query|mutation)\s+(\w+)/);
+  const opKind = opMatch?.[1] === 'mutation' ? 'executeMutation' : 'executeQuery';
+  const opName = opMatch?.[2];
+  const res = await fetch(`${endpoint}:${opKind}?key=${env.NEXT_PUBLIC_FIREBASE_API_KEY}`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${idToken}` },
-    body: JSON.stringify({ query, variables }),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Firebase-Auth-Token': idToken,
+      'x-firebase-gmpid': env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    },
+    body: JSON.stringify({ name: connectorPath, operationName: opName, variables }),
   });
   const body = await res.json().catch(() => ({}));
   if (!res.ok || body.errors) {
@@ -122,6 +169,7 @@ if (existingCount > 0 && !process.argv.includes('--force')) {
     `Catalog already has ${existingCount} products. Seeding again would DUPLICATE it with new UUIDs. ` +
       'If you really want to re-seed, pass --force (existing rows are kept; manage duplicates in the console).'
   );
+  await cleanupTempUser();
   process.exit(1);
 }
 
@@ -161,4 +209,5 @@ for (const product of products) {
 }
 
 console.log('Done. Data Connect "product" table is seeded.');
+await cleanupTempUser();
 process.exit(0);
