@@ -127,10 +127,14 @@ export function CartProvider({ children }) {
           // Fall back to the deterministic seed UUID for legacy numeric local IDs,
           // so carts saved before seeding map onto the seeded database products.
           const numericId = Number(item.id);
+          const dashedSeedId =
+            Number.isInteger(numericId) && numericId > 0
+              ? `00000000-0000-4000-8000-${String(numericId).padStart(12, '0')}`
+              : null;
           const product =
             byId.get(String(item.id)) ||
-            (Number.isInteger(numericId) && numericId > 0
-              ? byId.get(`00000000-0000-4000-8000-${String(numericId).padStart(12, '0')}`)
+            (dashedSeedId
+              ? byId.get(dashedSeedId) || byId.get(dashedSeedId.replaceAll('-', ''))
               : null);
           if (!product) return null;
           const cap = cartCapFor(product);
